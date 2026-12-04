@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="/css/style.css?v=9">
+    <link rel="stylesheet" href="/css/style.css?v=15">
 </head>
 
 <body>
@@ -145,84 +145,97 @@
 
     <!-- Modal Form -->
     <div class="modal" id="expenseModal">
-        <div class="modal-content">
+        <div class="modal-content expense-modal-content">
             <div class="modal-header">
-                <h2>Thêm Chi Tiêu Mới</h2>
+                <div class="expense-modal-title-wrap">
+                    <h2>Thêm Chi Tiêu Mới</h2>
+                    <span class="expense-modal-subtitle">Nhập người trả, thêm từng món và chọn người chia tiền</span>
+                </div>
                 <button type="button" class="modal-close" onclick="closeModal()" aria-label="Đóng">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
 
-            <div class="modal-body">
-                <div class="form-group">
-                    <label for="paidBy">Người trả</label>
-                    <select id="paidBy">
-                        <option value="">Chọn người trả</option>
-                    </select>
+            <div class="modal-body expense-modal-body">
+                <div class="expense-modal-top-grid">
+                    <div class="form-group">
+                        <label for="paidBy">Người trả</label>
+                        <select id="paidBy">
+                            <option value="">Chọn người trả</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Hình ảnh hóa đơn / món đồ (Tùy chọn)</label>
+                        <input type="file" id="expenseImage" accept="image/*" style="display: none;" onchange="handleImageSelected(event)">
+                        <div class="expense-image-row">
+                            <label for="expenseImage" class="image-upload-box image-upload-box-compact">
+                                <i class="fa-solid fa-cloud-arrow-up"></i>
+                                <span id="imageUploadText">Chọn hình ảnh từ thiết bị</span>
+                            </label>
+                            <div id="imagePreviewContainer" class="image-preview-wrap image-preview-compact" style="display: none;">
+                                <img id="imagePreview" class="image-preview-thumb" alt="Xem trước ảnh chi tiêu">
+                                <button type="button" class="btn btn-danger btn-sm" onclick="clearSelectedImage()">
+                                    <i class="fa-solid fa-trash"></i> <span>Xóa ảnh</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
-                <div class="form-group">
-                    <label>Danh sách đồ</label>
-                    <div id="itemsList" class="items-box">
+                <div class="form-group expense-items-section">
+                    <div class="expense-section-bar">
+                        <label style="margin: 0;">Danh sách đồ</label>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="showAddItemForm()">
+                            <i class="fa-solid fa-plus"></i> Thêm đồ vào danh sách
+                        </button>
+                    </div>
+                    <div id="itemsList" class="items-box expense-items-box">
                         <span style="color: var(--text-muted); font-size: 0.88rem;">Chưa có món nào được thêm.</span>
                     </div>
-                    <button type="button" class="btn btn-secondary" style="width: 100%;" onclick="showAddItemForm()">
-                        <i class="fa-solid fa-plus"></i> Thêm đồ vào danh sách
-                    </button>
                 </div>
 
-                <div id="addItemForm" class="subform-card">
-                    <div class="form-group">
-                        <label for="itemName">Tên đồ</label>
-                        <input type="text" id="itemName" placeholder="Ví dụ: Thịt bò">
+                <div id="addItemForm" class="subform-card expense-subform-card">
+                    <div class="subform-row">
+                        <div class="form-group">
+                            <label for="itemName">Tên đồ</label>
+                            <input type="text" id="itemName" placeholder="Ví dụ: Thịt bò">
+                        </div>
+                        <div class="form-group">
+                            <label for="itemPrice">Giá đồ (VNĐ)</label>
+                            <input type="number" id="itemPrice" placeholder="0">
+                        </div>
+                        <div class="subform-inline-actions">
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="hideAddItemForm()">Hủy</button>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="addItem()">
+                                <i class="fa-solid fa-check"></i> Xác nhận món
+                            </button>
+                        </div>
                     </div>
-                    <div class="form-group">
-                        <label for="itemPrice">Giá đồ (VNĐ)</label>
-                        <input type="number" id="itemPrice" placeholder="0">
-                    </div>
-                    <div class="form-group">
-                        <div
-                            style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+
+                    <div class="form-group subform-participants-group">
+                        <div class="expense-section-bar">
                             <label style="margin: 0;">Người tham gia</label>
-                            <button type="button" class="btn btn-secondary btn-sm"
-                                onclick="selectAllItemParticipants()">
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="selectAllItemParticipants()">
                                 <i class="fa-solid fa-check-double"></i> Tích hết
                             </button>
                         </div>
-                        <div class="checkbox-group" id="itemParticipantsList"></div>
+                        <div class="checkbox-group expense-checkbox-grid" id="itemParticipantsList"></div>
                     </div>
-                    <div style="display: flex; gap: 8px; justify-content: flex-end;">
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="hideAddItemForm()">Hủy</button>
-                        <button type="button" class="btn btn-primary btn-sm" onclick="addItem()">Xác nhận món</button>
-                    </div>
-                </div>
-
-                <div class="form-group">
-                    <label>Hình ảnh hóa đơn / món đồ (Tùy chọn)</label>
-                    <input type="file" id="expenseImage" accept="image/*" style="display: none;" onchange="handleImageSelected(event)">
-                    <label for="expenseImage" class="image-upload-box">
-                        <i class="fa-solid fa-cloud-arrow-up"></i>
-                        <span id="imageUploadText">Chọn hình ảnh từ thiết bị</span>
-                    </label>
-                    <div id="imagePreviewContainer" class="image-preview-wrap" style="display: none;">
-                        <img id="imagePreview" class="image-preview-thumb" alt="Xem trước ảnh chi tiêu">
-                        <button type="button" class="btn btn-danger btn-sm" onclick="clearSelectedImage()">
-                            <i class="fa-solid fa-trash"></i> Xóa ảnh
-                        </button>
-                    </div>
-                </div>
-
-                <div class="total-summary-bar">
-                    <span>Tổng cộng</span>
-                    <span id="totalAmount" class="amount">0 ₫</span>
                 </div>
             </div>
 
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" onclick="closeModal()">Hủy bỏ</button>
-                <button type="button" id="saveExpenseBtn" class="btn btn-primary" onclick="saveExpense()">
-                    <i class="fa-solid fa-floppy-disk"></i> Lưu Chi Tiêu
-                </button>
+            <div class="modal-footer expense-modal-footer">
+                <div class="total-summary-bar expense-total-inline">
+                    <span>Tổng cộng</span>
+                    <span id="totalAmount" class="amount">0 ₫</span>
+                </div>
+                <div class="expense-footer-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal()">Hủy bỏ</button>
+                    <button type="button" id="saveExpenseBtn" class="btn btn-primary" onclick="saveExpense()">
+                        <i class="fa-solid fa-floppy-disk"></i> Lưu Chi Tiêu
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -236,13 +249,32 @@
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
-            <div class="modal-body" style="text-align: center;">
-                <img id="lightboxImage" class="lightbox-img" alt="Hình ảnh chi tiêu phóng to">
+            <div class="lightbox-toolbar">
+                <div class="lightbox-zoom-controls" aria-label="Thu phóng ảnh">
+                    <button type="button" class="btn btn-secondary btn-sm" id="zoomOutBtn" onclick="changeLightboxZoom(-0.25)" title="Thu nhỏ">
+                        <i class="fa-solid fa-magnifying-glass-minus"></i>
+                    </button>
+                    <span class="lightbox-zoom-label" id="lightboxZoomLabel">100%</span>
+                    <button type="button" class="btn btn-secondary btn-sm" id="zoomInBtn" onclick="changeLightboxZoom(0.25)" title="Phóng to">
+                        <i class="fa-solid fa-magnifying-glass-plus"></i>
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="zoomResetBtn" onclick="resetLightboxZoom()" title="Đặt lại kích thước ban đầu">
+                        <i class="fa-solid fa-compress"></i> <span>Mặc định</span>
+                    </button>
+                </div>
+                <a id="lightboxDownloadBtn" class="btn btn-primary btn-sm" href="#" download="hinh-anh-chi-tieu.jpg" title="Lưu ảnh về thiết bị">
+                    <i class="fa-solid fa-download"></i> <span>Lưu ảnh</span>
+                </a>
+            </div>
+            <div class="lightbox-viewport" id="lightboxViewport">
+                <div class="lightbox-stage">
+                    <img id="lightboxImage" class="lightbox-img" alt="Hình ảnh chi tiêu phóng to" draggable="false">
+                </div>
             </div>
         </div>
     </div>
 
-    <script src="/js/app.js?v=9"></script>
+    <script src="/js/app.js?v=12"></script>
 </body>
 
 </html>

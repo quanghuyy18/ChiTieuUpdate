@@ -31,10 +31,38 @@ namespace GroupExpenseManager.Api.Controllers
             return Ok(result);
         }
 
+        [HttpGet("overview")]
+        public async Task<ActionResult<GroupOverviewDto>> GetOverview([FromQuery] string? search, [FromQuery] string? status = "active")
+        {
+            var result = await _groupAppService.GetGroupsOverviewAsync(search, status);
+            return Ok(result);
+        }
+
+        [HttpGet("{id}")]
+        public async Task<ActionResult<GroupDetailDto>> GetDetail(Guid id, [FromQuery] string? transactionType = "all")
+        {
+            var result = await _groupAppService.GetGroupDetailAsync(id, transactionType);
+            return Ok(result);
+        }
+
         [HttpPut("{id}")]
         public async Task<ActionResult> Update(Guid id, UpdateGroupDto dto)
         {
             await _groupAppService.UpdateGroupAsync(id, dto);
+            return NoContent();
+        }
+
+        [HttpPost("{id}/members")]
+        public async Task<ActionResult> AddMembers(Guid id, UpdateGroupMembersDto dto)
+        {
+            await _groupAppService.AddGroupMembersAsync(id, dto.MemberIds);
+            return NoContent();
+        }
+
+        [HttpDelete("{id}/members/{userId}")]
+        public async Task<ActionResult> RemoveMember(Guid id, Guid userId)
+        {
+            await _groupAppService.RemoveGroupMemberAsync(id, userId);
             return NoContent();
         }
 

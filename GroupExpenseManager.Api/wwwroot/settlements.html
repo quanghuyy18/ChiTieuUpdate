@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="/css/style.css?v=9">
+    <link rel="stylesheet" href="/css/style.css?v=15">
 </head>
 
 <body>
@@ -40,63 +40,188 @@
         <section class="page-hero-card" aria-label="Tiêu đề trang">
             <span class="hero-badge"><i class="fa-solid fa-scale-balanced"></i> Bù trừ công nợ</span>
             <h1 class="page-title">Quyết Toán (Thành Tiền)</h1>
-            <p class="page-subtitle">Tổng hợp bù trừ công nợ tối giản giữa các thành viên trong nhóm</p>
+            <p class="page-subtitle">Tổng hợp công nợ rõ ràng theo từng thành viên trong nhóm và xác nhận tất toán minh bạch</p>
         </section>
 
-        <section class="stats-grid" aria-label="Tổng quan quyết toán">
+        <section class="stats-grid settlement-stats-grid" aria-label="Tổng quan quyết toán">
             <div class="stat-card">
-                <div class="stat-icon stat-icon-blue">
-                    <i class="fa-solid fa-right-left"></i>
+                <div class="stat-icon stat-icon-purple">
+                    <i class="fa-solid fa-money-bill-wave"></i>
                 </div>
                 <div>
-                    <div class="stat-label">Giao dịch cần bù trừ</div>
-                    <div class="stat-value" id="statSettlementCount">0 giao dịch</div>
+                    <div class="stat-label">Tổng tiền cần quyết toán</div>
+                    <div class="stat-value" id="statSettlementTotal">0 ₫</div>
                 </div>
             </div>
             <div class="stat-card">
                 <div class="stat-icon stat-icon-green">
-                    <i class="fa-solid fa-money-bill-wave"></i>
+                    <i class="fa-solid fa-right-left"></i>
                 </div>
                 <div>
-                    <div class="stat-label">Tổng tiền quyết toán</div>
-                    <div class="stat-value" id="statSettlementTotal">0 ₫</div>
+                    <div class="stat-label">Số lượng giao dịch</div>
+                    <div class="stat-value" id="statSettlementCount">0 giao dịch</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon stat-icon-amber">
+                    <i class="fa-solid fa-users"></i>
+                </div>
+                <div>
+                    <div class="stat-label">Thành viên liên quan</div>
+                    <div class="stat-value" id="statInvolvedMembers">0 thành viên</div>
                 </div>
             </div>
         </section>
 
-        <section class="toolbar-card" aria-label="Chọn nhóm quyết toán">
+        <section class="toolbar-card settlement-toolbar" aria-label="Chọn nhóm và quyết toán">
             <div class="toolbar-left">
-                <span class="filter-label"><i class="fa-solid fa-filter"></i> Nhóm cần quyết toán</span>
+                <label class="filter-label" for="groupSelect" style="margin-bottom: 0;">
+                    <i class="fa-solid fa-layer-group"></i> Nhóm quyết toán
+                </label>
                 <select id="groupSelect" aria-label="Chọn nhóm quyết toán" style="width: auto; min-width: 240px;"
                     onchange="loadSettlements()">
                     <option value="">Chọn Nhóm</option>
                 </select>
             </div>
             <div class="toolbar-right">
-                <span class="badge-count">Người trả &rarr; Người nhận</span>
-                <button type="button" class="btn btn-success" onclick="settleAll()"
-                    title="Đưa toàn bộ chi tiêu hiện tại vào lưu trữ và đặt lại công nợ về 0">
+                <button type="button" id="openSettleBtn" class="btn btn-settle-cta" onclick="openSettleConfirmModal()"
+                    title="Xem tóm tắt giao dịch và lưu trữ toàn bộ chi tiêu hiện tại">
                     <i class="fa-solid fa-check-double"></i> Thanh toán &amp; Lưu trữ
                 </button>
             </div>
         </section>
 
+        <div id="settlementNotice" class="settlement-notice" role="status" aria-live="polite" style="display: none;"></div>
+
         <section class="surface-card">
-            <div class="card-header">
-                <h2 class="card-title">
-                    <i class="fa-solid fa-money-bill-transfer"></i> Bảng Thành Tiền Chi Tiết
-                </h2>
-                <span class="badge-count" id="settlementCountBadge">0 khoản</span>
+            <div class="card-header settlement-card-header">
+                <div>
+                    <h2 class="card-title">
+                        <i class="fa-solid fa-address-card"></i> Tổng hợp công nợ thành viên
+                    </h2>
+                    <p class="settlement-card-subtitle" id="settlementGroupSubtitle">Chọn nhóm để xem tổng hợp công nợ thành viên</p>
+                </div>
+                <span class="badge-count" id="settlementCountBadge">0 thành viên</span>
             </div>
 
-            <div class="settlement-list" id="settlementList">
-                <div style="text-align: center; color: var(--text-muted); padding: 24px;">Vui lòng chọn nhóm để xem
-                    quyết toán.</div>
+            <div class="settlement-filter-bar" role="tablist" aria-label="Lọc thành viên theo trạng thái công nợ">
+                <button type="button" class="filter-pill active" data-filter="all" onclick="setMemberFilter('all')">
+                    <span>Tất cả thành viên</span>
+                    <span class="filter-pill-count" id="filterCountAll">0</span>
+                </button>
+                <button type="button" class="filter-pill" data-filter="owes" onclick="setMemberFilter('owes')">
+                    <span>Đang nợ tiền</span>
+                    <span class="filter-pill-count" id="filterCountOwes">0</span>
+                </button>
+                <button type="button" class="filter-pill" data-filter="receives" onclick="setMemberFilter('receives')">
+                    <span>Được nhận tiền</span>
+                    <span class="filter-pill-count" id="filterCountReceives">0</span>
+                </button>
+                <button type="button" class="filter-pill" data-filter="balanced" onclick="setMemberFilter('balanced')">
+                    <span>Đã cân bằng</span>
+                    <span class="filter-pill-count" id="filterCountBalanced">0</span>
+                </button>
+            </div>
+
+            <div class="member-cards-container" id="settlementList">
+                <div class="settlement-empty-state">Đang tải dữ liệu...</div>
             </div>
         </section>
     </main>
 
-    <script src="/js/settlements.js?v=4"></script>
+    <!-- Modal Chi Tiết Công Nợ Thành Viên -->
+    <div class="modal" id="memberDetailModal" onclick="closeMemberDetailModal()">
+        <div class="modal-content member-detail-modal" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <div class="member-modal-identity">
+                    <div class="member-avatar member-avatar-lg" id="detailAvatar">?</div>
+                    <div>
+                        <h2 id="detailMemberName">Thành viên</h2>
+                        <div class="member-modal-meta" id="detailMemberMeta">Chi tiết công nợ trong nhóm</div>
+                    </div>
+                </div>
+                <button type="button" class="modal-close" onclick="closeMemberDetailModal()" aria-label="Đóng">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="modal-body member-detail-body">
+                <section class="detail-section detail-section-owes">
+                    <div class="detail-section-header">
+                        <div class="detail-section-title">
+                            <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                            <span>Đang nợ ai</span>
+                        </div>
+                        <span class="detail-section-total detail-total-owes" id="detailTotalOwes">0 ₫</span>
+                    </div>
+                    <div class="detail-items-list" id="detailOwesList"></div>
+                </section>
+
+                <section class="detail-section detail-section-receives">
+                    <div class="detail-section-header">
+                        <div class="detail-section-title">
+                            <i class="fa-solid fa-arrow-down-left"></i>
+                            <span>Ai đang nợ mình</span>
+                        </div>
+                        <span class="detail-section-total detail-total-receives" id="detailTotalReceives">0 ₫</span>
+                    </div>
+                    <div class="detail-items-list" id="detailReceivesList"></div>
+                </section>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeMemberDetailModal()">
+                    <i class="fa-solid fa-arrow-left"></i> Đóng
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Xác Nhận Thanh Toán & Lưu Trữ -->
+    <div class="modal" id="settleConfirmModal" onclick="closeSettleConfirmModal()">
+        <div class="modal-content settle-confirm-modal" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h2>Xác nhận Thanh toán &amp; Lưu trữ</h2>
+                <button type="button" class="modal-close" onclick="closeSettleConfirmModal()" aria-label="Đóng">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="modal-body">
+                <div class="settle-summary-box">
+                    <div class="settle-summary-row">
+                        <span class="settle-summary-label">Nhóm quyết toán</span>
+                        <strong id="confirmGroupName">—</strong>
+                    </div>
+                    <div class="settle-summary-row">
+                        <span class="settle-summary-label">Số lượng giao dịch</span>
+                        <strong id="confirmTxCount">0 giao dịch</strong>
+                    </div>
+                    <div class="settle-summary-row settle-summary-row-total">
+                        <span class="settle-summary-label">Tổng tiền quyết toán</span>
+                        <strong id="confirmTotalAmount">0 ₫</strong>
+                    </div>
+                </div>
+
+                <div class="settle-tx-heading">Danh sách giao dịch cần tất toán</div>
+                <div class="settle-tx-list" id="confirmTxList"></div>
+
+                <p class="settle-warning-note">
+                    <i class="fa-solid fa-circle-info"></i>
+                    Sau khi xác nhận, toàn bộ chi tiêu hiện tại của nhóm sẽ được đưa vào lưu trữ và công nợ sẽ trở về 0 ₫.
+                </p>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeSettleConfirmModal()">Hủy bỏ</button>
+                <button type="button" id="confirmSettleBtn" class="btn btn-settle-cta" onclick="confirmSettleAll()">
+                    <i class="fa-solid fa-check-double"></i> Xác nhận Thanh toán &amp; Lưu trữ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/settlements.js?v=5"></script>
 </body>
 
 </html>

@@ -41,9 +41,9 @@ function renderUsers(users) {
 
     tableBody.innerHTML = users.map(user => `
         <tr>
-            <td>${user.name}</td>
-            <td>${user.phoneNumber || ''}</td>
-            <td>
+            <td data-label="Tên thành viên">${user.name}</td>
+            <td data-label="Số điện thoại">${user.phoneNumber || '—'}</td>
+            <td data-label="Thao tác">
                 <div class="table-actions">
                     <button type="button" class="btn btn-warning btn-sm" title="Chỉnh sửa người dùng" onclick="openEditModal('${user.id}', '${user.name}', '${user.phoneNumber || ''}')">
                         <i class="fa-solid fa-pen"></i> <span>Sửa</span>

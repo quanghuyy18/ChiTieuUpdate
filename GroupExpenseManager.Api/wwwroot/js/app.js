@@ -219,29 +219,29 @@ function renderExpenses(expenses) {
         }
 
         const imageHtml = exp.imagePath
-            ? `<img src="${escapeHtml(exp.imagePath)}" class="expense-thumb" alt="Ảnh chi tiêu" title="Nhấn để phóng to" onclick="openImageLightbox('${escapeHtml(exp.imagePath)}')">`
+            ? `<img src="${escapeHtml(exp.imagePath)}" class="expense-thumb" alt="Ảnh chi tiêu" title="Nhấn để phóng to" loading="lazy" decoding="async" onclick="openImageLightbox('${escapeHtml(exp.imagePath)}')">`
             : `<span style="color: var(--text-muted); font-size: 0.82rem;">—</span>`;
 
         return `
             <tr>
-                <td class="col-title">${titleHtml}</td>
-                <td class="col-compact">
+                <td class="col-title" data-label="Tiêu đề">${titleHtml}</td>
+                <td class="col-compact" data-label="Thời gian">
                     <div class="expense-time-box">
                         <span class="expense-time-hour"><i class="fa-regular fa-clock"></i> ${timeStr}</span>
                         <span class="expense-time-date">${dateStr}</span>
                     </div>
                 </td>
-                <td class="col-compact">${imageHtml}</td>
-                <td class="col-compact">
+                <td class="col-compact" data-label="Hình ảnh">${imageHtml}</td>
+                <td class="col-compact" data-label="Người trả">
                     <span class="chip chip-payer">
                         <i class="fa-solid fa-user" style="font-size: 0.7rem;"></i>${escapeHtml(exp.paidByName || 'N/A')}
                     </span>
                 </td>
-                <td class="col-compact">
+                <td class="col-compact" data-label="Số tiền">
                     <span class="amount" style="font-size: 1.05rem;">${formatMoney(exp.amount)}</span>
                 </td>
-                <td class="col-splits">${splitsHtml}</td>
-                <td class="col-actions">
+                <td class="col-splits" data-label="Chi tiết chia">${splitsHtml}</td>
+                <td class="col-actions" data-label="Thao tác">
                     <div class="table-actions">
                         <button type="button" class="btn btn-danger btn-sm" onclick="deleteExpense('${exp.id}')" title="Xóa khoản chi này">
                             <i class="fa-solid fa-trash"></i> <span>Xóa</span>
@@ -310,19 +310,203 @@ function clearSelectedImage() {
     if (uploadText) uploadText.textContent = 'Chọn hình ảnh từ thiết bị';
 }
 
+let lightboxZoom = 1;
+let lightboxBaseWidth = 0;
+let isLightboxDragging = false;
+let lightboxDragMoved = false;
+let lightboxDragStartX = 0;
+let lightboxDragStartY = 0;
+let lightboxScrollStartLeft = 0;
+let lightboxScrollStartTop = 0;
+let lightboxInteractionsBound = false;
+
+function initLightboxInteractions() {
+    if (lightboxInteractionsBound) return;
+    lightboxInteractionsBound = true;
+
+    const viewport = document.getElementById('lightboxViewport');
+    const img = document.getElementById('lightboxImage');
+    if (!viewport || !img) return;
+
+    img.addEventListener('load', () => {
+        if (lightboxZoom === 1) {
+            lightboxBaseWidth = img.clientWidth || 0;
+        }
+    });
+
+    img.addEventListener('click', () => {
+        if (lightboxDragMoved) {
+            lightboxDragMoved = false;
+            return;
+        }
+        if (lightboxZoom === 1) {
+            setLightboxZoom(2);
+        } else {
+            resetLightboxZoom();
+        }
+    });
+
+    viewport.addEventListener('wheel', (e) => {
+        if (!e.ctrlKey) return;
+        e.preventDefault();
+        changeLightboxZoom(e.deltaY < 0 ? 0.25 : -0.25);
+    }, { passive: false });
+
+    viewport.addEventListener('mousedown', (e) => {
+        if (lightboxZoom <= 1 || e.button !== 0) return;
+        isLightboxDragging = true;
+        lightboxDragMoved = false;
+        lightboxDragStartX = e.clientX;
+        lightboxDragStartY = e.clientY;
+        lightboxScrollStartLeft = viewport.scrollLeft;
+        lightboxScrollStartTop = viewport.scrollTop;
+        viewport.classList.add('is-dragging');
+    });
+
+    window.addEventListener('mousemove', (e) => {
+        if (!isLightboxDragging) return;
+        const dx = e.clientX - lightboxDragStartX;
+        const dy = e.clientY - lightboxDragStartY;
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+            lightboxDragMoved = true;
+        }
+        viewport.scrollLeft = lightboxScrollStartLeft - dx;
+        viewport.scrollTop = lightboxScrollStartTop - dy;
+    });
+
+    window.addEventListener('mouseup', () => {
+        if (!isLightboxDragging) return;
+        isLightboxDragging = false;
+        viewport.classList.remove('is-dragging');
+    });
+
+    document.addEventListener('keydown', (e) => {
+        const lightbox = document.getElementById('imageLightboxModal');
+        if (!lightbox || lightbox.style.display !== 'flex') return;
+
+        if (e.key === 'Escape') {
+            closeImageLightbox();
+        } else if (e.key === '+' || e.key === '=') {
+            e.preventDefault();
+            changeLightboxZoom(0.25);
+        } else if (e.key === '-') {
+            e.preventDefault();
+            changeLightboxZoom(-0.25);
+        } else if (e.key === '0') {
+            e.preventDefault();
+            resetLightboxZoom();
+        }
+    });
+}
+
+function applyLightboxZoom(previousZoom = lightboxZoom) {
+    const img = document.getElementById('lightboxImage');
+    const viewport = document.getElementById('lightboxViewport');
+    const zoomLabel = document.getElementById('lightboxZoomLabel');
+    const zoomOutBtn = document.getElementById('zoomOutBtn');
+    const zoomInBtn = document.getElementById('zoomInBtn');
+    const zoomResetBtn = document.getElementById('zoomResetBtn');
+    if (!img || !viewport) return;
+
+    if (lightboxZoom !== 1 && !lightboxBaseWidth) {
+        lightboxBaseWidth = img.clientWidth || Math.min(img.naturalWidth || 600, Math.max(260, viewport.clientWidth - 48));
+    }
+
+    const prevScrollRatioX = viewport.scrollWidth > viewport.clientWidth
+        ? (viewport.scrollLeft + viewport.clientWidth / 2) / viewport.scrollWidth
+        : 0.5;
+    const prevScrollRatioY = viewport.scrollHeight > viewport.clientHeight
+        ? (viewport.scrollTop + viewport.clientHeight / 2) / viewport.scrollHeight
+        : 0.5;
+
+    if (lightboxZoom === 1) {
+        img.classList.remove('is-zoomed');
+        img.style.width = '';
+        viewport.classList.remove('is-pannable');
+    } else {
+        img.classList.add('is-zoomed');
+        img.style.width = `${Math.round(lightboxBaseWidth * lightboxZoom)}px`;
+        viewport.classList.toggle('is-pannable', lightboxZoom > 1);
+    }
+
+    if (zoomLabel) zoomLabel.textContent = `${Math.round(lightboxZoom * 100)}%`;
+    if (zoomOutBtn) zoomOutBtn.disabled = lightboxZoom <= 0.5;
+    if (zoomInBtn) zoomInBtn.disabled = lightboxZoom >= 4;
+    if (zoomResetBtn) zoomResetBtn.disabled = lightboxZoom === 1;
+
+    if (lightboxZoom > 1 && previousZoom !== lightboxZoom) {
+        requestAnimationFrame(() => {
+            viewport.scrollLeft = Math.max(0, viewport.scrollWidth * prevScrollRatioX - viewport.clientWidth / 2);
+            viewport.scrollTop = Math.max(0, viewport.scrollHeight * prevScrollRatioY - viewport.clientHeight / 2);
+        });
+    }
+}
+
+function setLightboxZoom(nextZoom) {
+    const prev = lightboxZoom;
+    lightboxZoom = Math.min(4, Math.max(0.5, Math.round(nextZoom * 100) / 100));
+    applyLightboxZoom(prev);
+}
+
+function changeLightboxZoom(delta) {
+    setLightboxZoom(lightboxZoom + delta);
+}
+
+function resetLightboxZoom() {
+    setLightboxZoom(1);
+}
+
 function openImageLightbox(imagePath) {
+    initLightboxInteractions();
+
     const lightbox = document.getElementById('imageLightboxModal');
     const img = document.getElementById('lightboxImage');
+    const downloadBtn = document.getElementById('lightboxDownloadBtn');
+    const viewport = document.getElementById('lightboxViewport');
     if (!lightbox || !img) return;
-    img.src = imagePath;
+
+    lightboxZoom = 1;
+    lightboxBaseWidth = 0;
+    lightboxDragMoved = false;
+    img.classList.remove('is-zoomed');
+    img.style.width = '';
+    if (downloadBtn) {
+        downloadBtn.href = imagePath;
+        const cleanName = (imagePath.split('/').pop() || 'hinh-anh-chi-tieu.jpg').split('?')[0];
+        downloadBtn.setAttribute('download', `chi-tieu-${cleanName}`);
+    }
+
     lightbox.style.display = 'flex';
+    img.src = imagePath;
+    if (img.complete && img.naturalWidth > 0) {
+        requestAnimationFrame(() => {
+            if (lightboxZoom === 1 && img.clientWidth > 0) {
+                lightboxBaseWidth = img.clientWidth;
+            }
+        });
+    }
+    applyLightboxZoom(1);
+
+    if (viewport) {
+        viewport.scrollTop = 0;
+        viewport.scrollLeft = 0;
+    }
 }
 
 function closeImageLightbox() {
     const lightbox = document.getElementById('imageLightboxModal');
     const img = document.getElementById('lightboxImage');
+    const viewport = document.getElementById('lightboxViewport');
+    isLightboxDragging = false;
+    lightboxZoom = 1;
+    lightboxBaseWidth = 0;
+    if (viewport) viewport.classList.remove('is-dragging', 'is-pannable');
     if (lightbox) lightbox.style.display = 'none';
-    if (img) img.src = '';
+    if (img) {
+        img.classList.remove('is-zoomed');
+        img.style.width = '';
+        img.src = '';
+    }
 }
 
 function closeModal() {
@@ -528,8 +712,10 @@ function selectGroup(element, groupId) {
     loadExpenses();
 }
 
+const vndFormatter = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
+
 function formatMoney(amount) {
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
+    return vndFormatter.format(amount);
 }
 
 function clearDateFilter() {

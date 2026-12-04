@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="/css/style.css?v=9">
+    <link rel="stylesheet" href="/css/style.css?v=15">
 </head>
 
 <body>
@@ -39,122 +39,236 @@
         <section class="page-hero-card" aria-label="Tiêu đề trang">
             <span class="hero-badge"><i class="fa-solid fa-layer-group"></i> Ngân sách nhóm</span>
             <h1 class="page-title">Quản Lý Quỹ Nhóm</h1>
-            <p class="page-subtitle">Tạo nhóm chi tiêu, thiết lập ngân sách quỹ và phân công người đóng góp</p>
+            <p class="page-subtitle">Theo dõi số dư quỹ, tổng thu chi, thành viên tham gia và lịch sử giao dịch của từng
+                quỹ</p>
         </section>
 
-        <section class="stats-grid" aria-label="Tổng quan quỹ nhóm">
+        <section class="stats-grid groups-stats-grid" aria-label="Tổng quan quỹ nhóm">
             <div class="stat-card">
-                <div class="stat-icon stat-icon-blue">
+                <div class="stat-icon stat-icon-purple">
                     <i class="fa-solid fa-layer-group"></i>
                 </div>
                 <div>
-                    <div class="stat-label">Tổng số nhóm</div>
-                    <div class="stat-value" id="statGroupCount">0 nhóm</div>
+                    <div class="stat-label">Tổng số quỹ</div>
+                    <div class="stat-value" id="statGroupCount">0 quỹ</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon stat-icon-blue">
+                    <i class="fa-solid fa-wallet"></i>
+                </div>
+                <div>
+                    <div class="stat-label">Tổng số dư quỹ</div>
+                    <div class="stat-value" id="statTotalBalance">0 ₫</div>
                 </div>
             </div>
             <div class="stat-card">
                 <div class="stat-icon stat-icon-green">
-                    <i class="fa-solid fa-piggy-bank"></i>
+                    <i class="fa-solid fa-arrow-trend-up"></i>
                 </div>
                 <div>
-                    <div class="stat-label">Tổng số tiền quỹ</div>
-                    <div class="stat-value" id="statTotalFund">0 ₫</div>
+                    <div class="stat-label">Tổng tiền đã thu</div>
+                    <div class="stat-value" id="statTotalCollected">0 ₫</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon stat-icon-amber">
+                    <i class="fa-solid fa-arrow-trend-down"></i>
+                </div>
+                <div>
+                    <div class="stat-label">Tổng tiền đã chi</div>
+                    <div class="stat-value" id="statTotalSpent">0 ₫</div>
                 </div>
             </div>
         </section>
 
-        <section class="toolbar-card" aria-label="Tìm kiếm nhóm">
+        <section class="toolbar-card groups-toolbar" aria-label="Tìm kiếm và lọc quỹ">
             <div class="toolbar-left">
-                <span class="filter-label"><i class="fa-solid fa-magnifying-glass"></i> Tìm kiếm</span>
                 <div class="input-with-icon">
                     <i class="fa-solid fa-magnifying-glass"></i>
-                    <input type="text" id="searchInput" placeholder="Nhập mã hoặc tên nhóm..." style="min-width: 260px;"
-                        oninput="loadGroups()">
+                    <input type="text" id="searchInput" placeholder="Tìm theo tên quỹ..." style="min-width: 240px;"
+                        oninput="handleGroupSearchInput()">
                 </div>
+                <select id="statusFilter" aria-label="Lọc theo trạng thái hoạt động"
+                    style="width: auto; min-width: 185px;" onchange="loadGroups()">
+                    <option value="active">Đang hoạt động</option>
+                    <option value="all">Tất cả trạng thái</option>
+                    <option value="inactive">Ngừng hoạt động</option>
+                </select>
             </div>
             <div class="toolbar-right">
-                <span class="badge-count" id="groupCountBadge">0 nhóm</span>
+                <span class="badge-count" id="groupCountBadge">0 quỹ</span>
                 <button type="button" class="btn btn-primary" onclick="openModal()">
-                    <i class="fa-solid fa-plus"></i> Thêm Nhóm Mới
+                    <i class="fa-solid fa-plus"></i> Thêm Quỹ Mới
                 </button>
             </div>
         </section>
+
+        <div id="groupNotice" class="settlement-notice" role="status" aria-live="polite" style="display: none;"></div>
 
         <section class="surface-card">
             <div class="card-header">
                 <h2 class="card-title">
                     <i class="fa-solid fa-table-list"></i> Danh Sách Quỹ Nhóm
                 </h2>
+                <span class="badge-count" id="groupStatusBadge">Đang hoạt động</span>
             </div>
 
-            <div class="table-container">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Mã</th>
-                            <th>Tên nhóm</th>
-                            <th>Số tiền quỹ</th>
-                            <th>Người đóng góp</th>
-                            <th>Thao tác</th>
-                        </tr>
-                    </thead>
-                    <tbody id="groupTableBody">
-                        <tr>
-                            <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 32px;">Đang
-                                tải dữ liệu...</td>
-                        </tr>
-                    </tbody>
-                </table>
+            <div class="fund-cards-container" id="groupCardsContainer">
+                <div class="settlement-empty-state">Đang tải dữ liệu...</div>
             </div>
         </section>
     </main>
 
-    <!-- Modal Form -->
-    <div class="modal" id="groupModal">
-        <div class="modal-content">
+    <!-- Modal Tạo / Sửa Quỹ -->
+    <div class="modal" id="groupModal" onclick="closeModal()">
+        <div class="modal-content group-form-modal" onclick="event.stopPropagation()">
             <div class="modal-header">
-                <h2 id="modalTitle">Thêm Nhóm Mới</h2>
+                <h2 id="modalTitle">Thêm Quỹ Mới</h2>
                 <button type="button" class="modal-close" onclick="closeModal()" aria-label="Đóng">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
 
-            <div class="modal-body">
+            <div class="modal-body group-modal-body">
                 <input type="hidden" id="groupId">
-                <div class="form-group">
-                    <label for="groupCode">Mã Nhóm</label>
-                    <input type="text" id="groupCode" placeholder="Ví dụ: NHOM_01">
+                <div class="group-form-grid">
+                    <div class="form-group">
+                        <label for="groupName">Tên Quỹ</label>
+                        <input type="text" id="groupName" placeholder="Ví dụ: Quỹ Ăn Uống">
+                    </div>
+                    <div class="form-group">
+                        <label for="groupAmount">Tiền quỹ (VNĐ)</label>
+                        <input type="number" id="groupAmount" placeholder="0" min="0">
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label for="groupName">Tên Nhóm</label>
-                    <input type="text" id="groupName" placeholder="Ví dụ: Gia Đình">
-                </div>
+
                 <div class="form-group">
                     <label for="groupDescription">Mô tả</label>
-                    <input type="text" id="groupDescription" placeholder="Mô tả ngắn gọn">
+                    <input type="text" id="groupDescription" placeholder="Mô tả ngắn gọn mục đích quỹ (tùy chọn)">
                 </div>
+
                 <div class="form-group">
-                    <label for="groupAmount">Số tiền quỹ (VNĐ)</label>
-                    <input type="number" id="groupAmount" placeholder="0">
-                </div>
-                <div class="form-group">
-                    <label for="contributorId">Người đóng góp</label>
-                    <select id="contributorId">
-                        <option value="">Chọn người đóng góp</option>
-                    </select>
+                    <div class="expense-section-bar">
+                        <label style="margin: 0;">Người tham gia quỹ</label>
+                        <div class="fund-inline-actions">
+                            <button type="button" class="btn btn-secondary btn-sm"
+                                onclick="toggleAllGroupMembers(true)">
+                                <i class="fa-solid fa-check-double"></i> Chọn hết
+                            </button>
+                            <button type="button" class="btn btn-secondary btn-sm"
+                                onclick="toggleAllGroupMembers(false)">
+                                Bỏ chọn
+                            </button>
+                        </div>
+                    </div>
+                    <div class="checkbox-group expense-checkbox-grid" id="groupMembersChecklist">
+                        <span style="color: var(--text-muted); font-size: 0.86rem;">Đang tải thành viên...</span>
+                    </div>
                 </div>
             </div>
 
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" onclick="closeModal()">Hủy bỏ</button>
-                <button type="button" class="btn btn-primary" onclick="saveGroup()">
-                    <i class="fa-solid fa-floppy-disk"></i> Lưu Nhóm
+                <button type="button" id="saveGroupBtn" class="btn btn-primary" onclick="saveGroup()">
+                    <i class="fa-solid fa-floppy-disk"></i> Lưu Quỹ
                 </button>
             </div>
         </div>
     </div>
 
-    <script src="/js/groups.js?v=4"></script>
+    <!-- Modal Chi Tiết Quỹ -->
+    <div class="modal" id="groupDetailModal" onclick="closeDetailModal()">
+        <div class="modal-content group-detail-modal" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <div class="group-detail-title-wrap">
+                    <div class="group-detail-badges">
+                        <h2 id="detailGroupName">Chi tiết quỹ</h2>
+                        <span class="member-status-badge" id="detailGroupStatus">—</span>
+                    </div>
+                    <div class="group-detail-desc" id="detailGroupDescription"></div>
+                </div>
+                <button type="button" class="modal-close" onclick="closeDetailModal()" aria-label="Đóng">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="modal-body group-detail-body">
+                <div class="group-detail-metrics">
+                    <div class="detail-metric-box is-balance">
+                        <span class="detail-metric-label">Số dư hiện tại</span>
+                        <strong class="detail-metric-value" id="detailBalance">0 ₫</strong>
+                    </div>
+                    <div class="detail-metric-box is-income">
+                        <span class="detail-metric-label">Tổng đã thu</span>
+                        <strong class="detail-metric-value" id="detailTotalCollected">0 ₫</strong>
+                    </div>
+                    <div class="detail-metric-box is-expense">
+                        <span class="detail-metric-label">Tổng đã chi</span>
+                        <strong class="detail-metric-value" id="detailTotalSpent">0 ₫</strong>
+                    </div>
+                    <div class="detail-metric-box">
+                        <span class="detail-metric-label">Thành viên</span>
+                        <strong class="detail-metric-value" id="detailMemberCount">0 người</strong>
+                    </div>
+                </div>
+
+                <section class="detail-section">
+                    <div class="detail-section-header">
+                        <div class="detail-section-title">
+                            <i class="fa-solid fa-users"></i>
+                            <span>Thành viên tham gia quỹ</span>
+                        </div>
+                        <button type="button" id="toggleAddMemberBtn" class="btn btn-secondary btn-sm"
+                            onclick="toggleAddMemberPanel()">
+                            <i class="fa-solid fa-user-plus"></i> Thêm thành viên
+                        </button>
+                    </div>
+
+                    <div id="addMemberPanel" class="add-member-panel" style="display: none;">
+                        <div class="add-member-panel-head">
+                            <span>Chọn thành viên để thêm vào quỹ này</span>
+                            <div class="fund-inline-actions">
+                                <button type="button" class="btn btn-secondary btn-sm"
+                                    onclick="toggleAddMemberPanel(false)">Hủy</button>
+                                <button type="button" class="btn btn-primary btn-sm" onclick="submitAddMembers()">
+                                    <i class="fa-solid fa-check"></i> Thêm đã chọn
+                                </button>
+                            </div>
+                        </div>
+                        <div class="checkbox-group expense-checkbox-grid" id="availableMembersList"></div>
+                    </div>
+
+                    <div class="detail-items-list" id="detailMembersList"></div>
+                    <div class="group-detail-footnote" id="detailMemberNote"></div>
+                </section>
+
+                <section class="detail-section">
+                    <div class="detail-section-header">
+                        <div class="detail-section-title">
+                            <i class="fa-solid fa-clock-rotate-left"></i>
+                            <span>Lịch sử giao dịch thu chi</span>
+                        </div>
+                        <div class="tx-filter-pills" role="tablist" aria-label="Lọc giao dịch thu chi">
+                            <button type="button" class="tx-filter-pill active" data-tx="all"
+                                onclick="changeDetailTxFilter('all')">Tất cả</button>
+                            <button type="button" class="tx-filter-pill" data-tx="income"
+                                onclick="changeDetailTxFilter('income')">Thu</button>
+                            <button type="button" class="tx-filter-pill" data-tx="expense"
+                                onclick="changeDetailTxFilter('expense')">Chi</button>
+                        </div>
+                    </div>
+                    <div class="detail-items-list" id="detailTransactionsList"></div>
+                </section>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeDetailModal()">Đóng</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/groups.js?v=7"></script>
 </body>
 
 </html>
