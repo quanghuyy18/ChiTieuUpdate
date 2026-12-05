@@ -65,3 +65,5 @@ orleans.codegen.cs
 !.vscode/extensions.json
 .DS_Store
 Thumbs.db
+appsettings.Local.json
+*.Local.json

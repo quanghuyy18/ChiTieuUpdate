@@ -1,6 +1,6 @@
 // users.js
 
-const apiUrl = "/api/users";
+const apiUrl = window.buildApiUrl("/api/users");
 
 document.addEventListener('DOMContentLoaded', () => {
     loadUsers();

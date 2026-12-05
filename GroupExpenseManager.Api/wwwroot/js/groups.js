@@ -1,6 +1,6 @@
 // groups.js
 
-const apiUrl = '/api/groups';
+const apiUrl = window.buildApiUrl('/api/groups');
 const vndFormatter = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
 
 let currentGroups = [];
@@ -29,7 +29,7 @@ function handleGroupSearchInput() {
 }
 
 function loadUsers() {
-    return fetch('/api/users', { cache: 'no-store' })
+    return fetch(window.buildApiUrl('/api/users'), { cache: 'no-store' })
         .then(response => (response.ok ? response.json() : []))
         .then(data => {
             allUsers = Array.isArray(data) ? data : [];

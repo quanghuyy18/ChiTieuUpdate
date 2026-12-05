@@ -20,7 +20,7 @@ document.addEventListener('DOMContentLoaded', () => {
 function loadGroupsForSelect() {
     const select = document.getElementById('groupSelect');
 
-    fetch('/api/groups')
+    fetch(window.buildApiUrl('/api/groups'))
         .then(response => response.json())
         .then(data => {
             const groups = Array.isArray(data) ? data : [];
@@ -75,11 +75,11 @@ function loadSettlements() {
     }
 
     Promise.all([
-        fetch(`/api/expenses/settlements?groupId=${encodeURIComponent(groupId)}`).then(res => {
+        fetch(window.buildApiUrl(`/api/expenses/settlements?groupId=${encodeURIComponent(groupId)}`)).then(res => {
             if (!res.ok) throw new Error('Failed to load settlements');
             return res.json();
         }),
-        fetch('/api/users')
+        fetch(window.buildApiUrl('/api/users'))
             .then(res => (res.ok ? res.json() : []))
             .catch(() => [])
     ])
@@ -458,7 +458,7 @@ function confirmSettleAll() {
         confirmBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang xử lý...';
     }
 
-    fetch(`/api/expenses/settle?groupId=${encodeURIComponent(groupId)}`, {
+    fetch(window.buildApiUrl(`/api/expenses/settle?groupId=${encodeURIComponent(groupId)}`), {
         method: 'POST'
     })
         .then(response => {

@@ -1,0 +1,8 @@
+.git
+.vs
+**/bin/
+**/obj/
+artifacts/
+*.user
+*.suo
+GroupExpenseManager.Api/wwwroot/uploads/

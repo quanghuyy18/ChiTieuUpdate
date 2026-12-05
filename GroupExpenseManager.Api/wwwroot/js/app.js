@@ -2,7 +2,7 @@
 
 // State
 let currentGroupId = ""; // Should be set when a group is selected
-const apiUrl = "/api/expenses";
+const apiUrl = window.buildApiUrl("/api/expenses");
 let currentItems = []; // Store items for the current expense session
 let currentExpenses = []; // Cached expenses for client-side sorting
 let selectedImageFile = null; // Pending image file to upload
@@ -18,7 +18,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function loadGroups() {
-    fetch('/api/groups')
+    fetch(window.buildApiUrl('/api/groups'))
         .then(response => response.json())
         .then(data => {
             renderGroups(data);
@@ -53,7 +53,7 @@ function renderGroups(groups) {
 function loadUsersForSelect() {
     const select = document.getElementById('paidBy');
 
-    fetch('/api/users')
+    fetch(window.buildApiUrl('/api/users'))
         .then(response => response.json())
         .then(data => {
             select.innerHTML = '<option value="">Chọn người trả</option>' +
@@ -65,7 +65,7 @@ function loadUsersForSelect() {
 function loadUsersForCheckboxes() {
     const container = document.getElementById('itemParticipantsList');
 
-    fetch('/api/users')
+    fetch(window.buildApiUrl('/api/users'))
         .then(response => response.json())
         .then(data => {
             if (!data || data.length === 0) {
@@ -218,8 +218,9 @@ function renderExpenses(expenses) {
             // Not JSON, use as is
         }
 
-        const imageHtml = exp.imagePath
-            ? `<img src="${escapeHtml(exp.imagePath)}" class="expense-thumb" alt="Ảnh chi tiêu" title="Nhấn để phóng to" loading="lazy" decoding="async" onclick="openImageLightbox('${escapeHtml(exp.imagePath)}')">`
+        const resolvedImageUrl = exp.imagePath ? window.resolveMediaUrl(exp.imagePath) : '';
+        const imageHtml = resolvedImageUrl
+            ? `<img src="${escapeHtml(resolvedImageUrl)}" class="expense-thumb" alt="Ảnh chi tiêu" title="Nhấn để phóng to" loading="lazy" decoding="async" onclick="openImageLightbox('${escapeHtml(resolvedImageUrl)}')">`
             : `<span style="color: var(--text-muted); font-size: 0.82rem;">—</span>`;
 
         return `

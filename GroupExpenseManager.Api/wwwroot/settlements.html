@@ -3,20 +3,28 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Thành Tiền (Quyết Toán) - Group Expense Manager</title>
+    <meta name="theme-color" content="#7c3aed">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="ChiTiêu Nhóm">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="/css/style.css?v=15">
+    <link rel="stylesheet" href="./css/style.css?v=16">
 </head>
 
 <body>
 
     <header class="app-header app-header-narrow">
         <div class="header-inner">
-            <a href="/" class="brand-link">
+            <a href="./" class="brand-link">
                 <div class="brand-mark">
                     <i class="fa-solid fa-wallet"></i>
                 </div>
@@ -27,11 +35,11 @@
             </a>
 
             <nav class="nav-tabs" aria-label="Điều hướng chính">
-                <a href="/" class="nav-tab"><i class="fa-solid fa-receipt"></i> Chi Tiêu</a>
-                <a href="/settlements.html" class="nav-tab active"><i class="fa-solid fa-scale-balanced"></i> Thành
+                <a href="./" class="nav-tab"><i class="fa-solid fa-receipt"></i> Chi Tiêu</a>
+                <a href="./settlements.html" class="nav-tab active"><i class="fa-solid fa-scale-balanced"></i> Thành
                     Tiền</a>
-                <a href="/groups.html" class="nav-tab"><i class="fa-solid fa-layer-group"></i> Quỹ Nhóm</a>
-                <a href="/users.html" class="nav-tab"><i class="fa-solid fa-users"></i> Người Dùng</a>
+                <a href="./groups.html" class="nav-tab"><i class="fa-solid fa-layer-group"></i> Quỹ Nhóm</a>
+                <a href="./users.html" class="nav-tab"><i class="fa-solid fa-users"></i> Người Dùng</a>
             </nav>
         </div>
     </header>
@@ -221,7 +229,9 @@
         </div>
     </div>
 
-    <script src="/js/settlements.js?v=5"></script>
+    <script src="./js/config.js?v=1"></script>
+    <script src="./js/settlements.js?v=6"></script>
+    <script src="./js/pwa.js?v=2" defer></script>
 </body>
 
 </html>

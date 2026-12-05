@@ -1,4 +1,5 @@
 using GroupExpenseManager.Application.Expenses;
+using GroupExpenseManager.Application.Interfaces;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -15,16 +16,21 @@ namespace GroupExpenseManager.Api.Controllers
     {
         private readonly IExpenseAppService _expenseAppService;
         private readonly IWebHostEnvironment _environment;
+        private readonly IImageStorageService _imageStorageService;
 
         private static readonly HashSet<string> AllowedImageExtensions = new(StringComparer.OrdinalIgnoreCase)
         {
             ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"
         };
 
-        public ExpensesController(IExpenseAppService expenseAppService, IWebHostEnvironment environment)
+        public ExpensesController(
+            IExpenseAppService expenseAppService,
+            IWebHostEnvironment environment,
+            IImageStorageService imageStorageService)
         {
             _expenseAppService = expenseAppService;
             _environment = environment;
+            _imageStorageService = imageStorageService;
         }
 
         [HttpPost("upload-image")]
@@ -47,24 +53,21 @@ namespace GroupExpenseManager.Api.Controllers
                 return BadRequest(new { message = "Định dạng ảnh không được hỗ trợ." });
             }
 
-            var webRoot = _environment.WebRootPath;
-            if (string.IsNullOrWhiteSpace(webRoot))
+            try
             {
-                webRoot = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
+                await using var stream = file.OpenReadStream();
+                var imagePath = await _imageStorageService.UploadImageAsync(
+                    stream,
+                    file.FileName,
+                    _environment.WebRootPath,
+                    HttpContext.RequestAborted);
+
+                return Ok(new { imagePath });
             }
-
-            var uploadsDir = Path.Combine(webRoot, "uploads", "expenses");
-            Directory.CreateDirectory(uploadsDir);
-
-            var fileName = $"{Guid.NewGuid():N}{ext.ToLowerInvariant()}";
-            var filePath = Path.Combine(uploadsDir, fileName);
-
-            using (var stream = new FileStream(filePath, FileMode.Create))
+            catch (Exception ex)
             {
-                await file.CopyToAsync(stream);
+                return StatusCode(StatusCodes.Status500InternalServerError, new { message = ex.Message });
             }
-
-            return Ok(new { imagePath = $"/uploads/expenses/{fileName}" });
         }
 
         [HttpPost]
