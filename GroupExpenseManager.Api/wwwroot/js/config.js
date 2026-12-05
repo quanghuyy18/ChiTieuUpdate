@@ -3,8 +3,8 @@
     const isLocalHost = window.location.hostname === 'localhost'
         || window.location.hostname === '127.0.0.1';
 
-    // Thay đường dẫn dưới đây bằng URL Render của bạn sau khi deploy API lên Render
-    const RENDER_API_URL = 'https://chitieu-api.onrender.com';
+    // Render backend URL
+    const RENDER_API_URL = 'https://chitieuupdate.onrender.com';
 
     const apiBaseUrl = isLocalHost
         ? ''
