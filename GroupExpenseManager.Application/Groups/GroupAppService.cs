@@ -95,6 +95,7 @@ namespace GroupExpenseManager.Application.Groups
 
             var spentByGroup = await _context.Expenses
                 .AsNoTracking()
+                .Where(e => !e.IsDeleted)
                 .GroupBy(e => e.GroupId)
                 .Select(g => new { GroupId = g.Key, TotalSpent = g.Sum(x => x.Amount) })
                 .ToDictionaryAsync(x => x.GroupId, x => x.TotalSpent);
@@ -171,7 +172,7 @@ namespace GroupExpenseManager.Application.Groups
                 .AsNoTracking()
                 .Include(e => e.PaidBy)
                 .Include(e => e.Splits)
-                .Where(e => e.GroupId == id)
+                .Where(e => e.GroupId == id && !e.IsDeleted)
                 .OrderByDescending(e => e.Date)
                 .ToListAsync();
 

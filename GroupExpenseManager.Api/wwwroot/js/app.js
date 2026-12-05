@@ -10,11 +10,14 @@ let selectedImageFile = null; // Pending image file to upload
 // Default to showing all expenses (date empty)
 // document.getElementById('expenseDate').valueAsDate = new Date();
 
-// Load data on start
-document.addEventListener('DOMContentLoaded', () => {
-    loadGroups();
-    loadUsersForSelect();
-    loadUsersForCheckboxes();
+// Load data on start (protected by Auth)
+document.addEventListener('DOMContentLoaded', async () => {
+    try {
+        await window.Auth.requireAuth();
+        loadGroups();
+        loadUsersForSelect();
+        loadUsersForCheckboxes();
+    } catch { }
 });
 
 function loadGroups() {
@@ -53,7 +56,7 @@ function renderGroups(groups) {
 function loadUsersForSelect() {
     const select = document.getElementById('paidBy');
 
-    fetch(window.buildApiUrl('/api/users'))
+    fetch(window.buildApiUrl('/api/users/directory'))
         .then(response => response.json())
         .then(data => {
             select.innerHTML = '<option value="">Chọn người trả</option>' +
@@ -65,7 +68,7 @@ function loadUsersForSelect() {
 function loadUsersForCheckboxes() {
     const container = document.getElementById('itemParticipantsList');
 
-    fetch(window.buildApiUrl('/api/users'))
+    fetch(window.buildApiUrl('/api/users/directory'))
         .then(response => response.json())
         .then(data => {
             if (!data || data.length === 0) {
@@ -224,11 +227,17 @@ function renderExpenses(expenses) {
             ? `<img src="${escapeHtml(resolvedImageUrl)}" class="expense-thumb" alt="Ảnh chi tiêu" title="Nhấn để phóng to" loading="lazy" decoding="async" onclick="openImageLightbox('${escapeHtml(resolvedImageUrl)}')">`
             : `<span style="color: var(--text-muted); font-size: 0.82rem;">—</span>`;
 
+        const currentUser = window.Auth ? window.Auth.getCurrentUser() : null;
+        const canDelete = Boolean(window.Auth && window.Auth.isAdmin())
+            || Boolean(currentUser && exp.createdByUserId && String(exp.createdByUserId).toLowerCase() === String(currentUser.id).toLowerCase());
+
         const actionHtml = isDeleted
             ? `<span class="deleted-action-label"><i class="fa-solid fa-ban"></i> Đã xóa</span>`
-            : `<button type="button" class="btn btn-danger btn-sm" onclick="openDeleteModal('${exp.id}')" title="Xóa khoản chi này">
-                   <i class="fa-solid fa-trash"></i> <span>Xóa</span>
-               </button>`;
+            : (canDelete
+                ? `<button type="button" class="btn btn-danger btn-sm" onclick="openDeleteModal('${exp.id}')" title="Xóa khoản chi này">
+                       <i class="fa-solid fa-trash"></i> <span>Xóa</span>
+                   </button>`
+                : `<span style="color: var(--text-muted); font-size: 0.78rem;">Chỉ xem</span>`);
 
         return `
             <tr class="${isDeleted ? 'expense-row-deleted' : ''}">

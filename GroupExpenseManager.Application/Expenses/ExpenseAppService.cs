@@ -1,3 +1,4 @@
+using GroupExpenseManager.Application.Common.Exceptions;
 using GroupExpenseManager.Application.Interfaces;
 using GroupExpenseManager.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -11,18 +12,22 @@ namespace GroupExpenseManager.Application.Expenses
     public class ExpenseAppService : IExpenseAppService
     {
         private readonly IApplicationDbContext _context;
+        private readonly ICurrentUserService _currentUser;
 
-        public ExpenseAppService(IApplicationDbContext context)
+        public ExpenseAppService(IApplicationDbContext context, ICurrentUserService currentUser)
         {
             _context = context;
+            _currentUser = currentUser;
         }
 
         public async Task<Guid> CreateExpenseAsync(CreateExpenseDto dto)
         {
             if (dto.Splits == null || dto.Splits.Count == 0)
             {
-                throw new Exception("Phải có ít nhất một người tham gia để chia tiền.");
+                throw new BadRequestException("Phải có ít nhất một người tham gia để chia tiền.");
             }
+
+            await EnsureGroupAccessAsync(dto.GroupId);
 
             var entity = new Expense
             {
@@ -32,6 +37,7 @@ namespace GroupExpenseManager.Application.Expenses
                 GroupId = dto.GroupId,
                 PaidById = dto.PaidById,
                 ImagePath = dto.ImagePath,
+                CreatedByUserId = _currentUser.UserId,
                 Splits = dto.Splits.Select(s => new ExpenseSplit
                 {
                     UserId = s.UserId,
@@ -40,6 +46,16 @@ namespace GroupExpenseManager.Application.Expenses
             };
 
             _context.Expenses.Add(entity);
+            _context.ActivityLogs.Add(new ActivityLog
+            {
+                ActorUserId = _currentUser.UserId,
+                ActorUsername = _currentUser.Username ?? "system",
+                Action = "EXPENSE_CREATED",
+                TargetType = "Expense",
+                TargetId = entity.Id.ToString(),
+                Detail = $"Tạo khoản chi {entity.Amount:N0} đ trong nhóm {entity.GroupId}.",
+                CreatedAt = DateTime.UtcNow
+            });
             await _context.SaveChangesAsync(default);
 
             return entity.Id;
@@ -47,6 +63,8 @@ namespace GroupExpenseManager.Application.Expenses
 
         public async Task<List<ExpenseDto>> GetExpensesAsync(Guid groupId, DateTime? date = null)
         {
+            await EnsureGroupAccessAsync(groupId);
+
             var query = _context.Expenses
                 .AsNoTracking()
                 .Include(x => x.PaidBy)
@@ -70,6 +88,7 @@ namespace GroupExpenseManager.Application.Expenses
                     ImagePath = x.ImagePath,
                     IsDeleted = x.IsDeleted,
                     DeleteReason = x.DeleteReason,
+                    CreatedByUserId = x.CreatedByUserId ?? x.PaidById,
                     Splits = x.Splits
                         .Where(s => s.User != null && s.User.IsDelete == 0) // Chỉ lấy người chưa xóa
                         .Select(s => new ExpenseSplitDto
@@ -85,7 +104,7 @@ namespace GroupExpenseManager.Application.Expenses
         {
             if (string.IsNullOrWhiteSpace(reason))
             {
-                throw new ArgumentException("Vui lòng nhập lý do xóa.", nameof(reason));
+                throw new BadRequestException("Vui lòng nhập lý do xóa.");
             }
 
             var entity = await _context.Expenses
@@ -93,16 +112,40 @@ namespace GroupExpenseManager.Application.Expenses
 
             if (entity == null)
             {
-                throw new Exception($"Expense with id {id} not found.");
+                throw new NotFoundException($"Không tìm thấy khoản chi {id}.");
+            }
+
+            if (!_currentUser.IsAdmin)
+            {
+                var ownerId = entity.CreatedByUserId ?? entity.PaidById;
+                if (!_currentUser.UserId.HasValue || ownerId != _currentUser.UserId.Value)
+                {
+                    throw new ForbiddenException("Bạn chỉ có quyền xóa khoản chi do chính mình tạo hoặc chi trả.");
+                }
             }
 
             entity.IsDeleted = true;
             entity.DeleteReason = reason.Trim();
+            entity.DeletedByUserId = _currentUser.UserId;
+            entity.DeletedAt = DateTime.UtcNow;
+
+            _context.ActivityLogs.Add(new ActivityLog
+            {
+                ActorUserId = _currentUser.UserId,
+                ActorUsername = _currentUser.Username ?? "system",
+                Action = "EXPENSE_DELETED",
+                TargetType = "Expense",
+                TargetId = entity.Id.ToString(),
+                Detail = $"Xóa mềm khoản chi {entity.Amount:N0} đ. Lý do: {entity.DeleteReason}",
+                CreatedAt = DateTime.UtcNow
+            });
+
             await _context.SaveChangesAsync(default);
         }
 
         public async Task<List<SettlementDto>> GetSettlementsAsync(Guid groupId)
         {
+            await EnsureGroupAccessAsync(groupId);
             // 1. Lấy danh sách ID của các User CHƯA BỊ XÓA
             var activeUsers = await _context.Users
                 .AsNoTracking()
@@ -212,7 +255,42 @@ namespace GroupExpenseManager.Application.Expenses
                 expense.IsSettled = true;
             }
 
+            _context.ActivityLogs.Add(new ActivityLog
+            {
+                ActorUserId = _currentUser.UserId,
+                ActorUsername = _currentUser.Username ?? "system",
+                Action = "EXPENSE_SETTLED",
+                TargetType = "Group",
+                TargetId = groupId.ToString(),
+                Detail = $"Tất toán {expenses.Count} khoản chi trong nhóm {groupId}.",
+                CreatedAt = DateTime.UtcNow
+            });
+
             await _context.SaveChangesAsync(default);
+        }
+
+        private async Task EnsureGroupAccessAsync(Guid groupId)
+        {
+            var group = await _context.Groups
+                .AsNoTracking()
+                .Include(g => g.Members)
+                .FirstOrDefaultAsync(g => g.Id == groupId && g.IsDelete == 0);
+
+            if (group == null)
+            {
+                throw new NotFoundException($"Không tìm thấy nhóm {groupId}.");
+            }
+
+            if (_currentUser.IsAdmin || !_currentUser.IsAuthenticated)
+            {
+                return;
+            }
+
+            var activeMembers = group.Members.Where(m => m.IsDelete == 0).ToList();
+            if (activeMembers.Count > 0 && (!_currentUser.UserId.HasValue || !activeMembers.Any(m => m.Id == _currentUser.UserId.Value)))
+            {
+                throw new ForbiddenException("Bạn không phải thành viên của nhóm này.");
+            }
         }
     }
 }

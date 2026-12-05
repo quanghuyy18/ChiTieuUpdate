@@ -41,6 +41,7 @@ namespace GroupExpenseManager.Application.Expenses
         public string? ImagePath { get; set; }
         public bool IsDeleted { get; set; }
         public string? DeleteReason { get; set; }
+        public Guid? CreatedByUserId { get; set; }
         public List<ExpenseSplitDto> Splits { get; set; } = new List<ExpenseSplitDto>();
     }
 

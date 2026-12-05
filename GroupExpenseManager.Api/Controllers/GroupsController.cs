@@ -1,4 +1,5 @@
 using GroupExpenseManager.Application.Groups;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System;
 using System.Collections.Generic;
@@ -7,6 +8,7 @@ using System.Threading.Tasks;
 namespace GroupExpenseManager.Api.Controllers
 {
     [ApiController]
+    [Authorize]
     [Route("api/[controller]")]
     public class GroupsController : ControllerBase
     {
@@ -17,6 +19,7 @@ namespace GroupExpenseManager.Api.Controllers
             _groupAppService = groupAppService;
         }
 
+        [Authorize(Roles = "Admin")]
         [HttpPost]
         public async Task<ActionResult<Guid>> Create(CreateGroupDto dto)
         {
@@ -45,6 +48,7 @@ namespace GroupExpenseManager.Api.Controllers
             return Ok(result);
         }
 
+        [Authorize(Roles = "Admin")]
         [HttpPut("{id}")]
         public async Task<ActionResult> Update(Guid id, UpdateGroupDto dto)
         {
@@ -52,6 +56,7 @@ namespace GroupExpenseManager.Api.Controllers
             return NoContent();
         }
 
+        [Authorize(Roles = "Admin")]
         [HttpPost("{id}/members")]
         public async Task<ActionResult> AddMembers(Guid id, UpdateGroupMembersDto dto)
         {
@@ -59,6 +64,7 @@ namespace GroupExpenseManager.Api.Controllers
             return NoContent();
         }
 
+        [Authorize(Roles = "Admin")]
         [HttpDelete("{id}/members/{userId}")]
         public async Task<ActionResult> RemoveMember(Guid id, Guid userId)
         {
@@ -66,6 +72,7 @@ namespace GroupExpenseManager.Api.Controllers
             return NoContent();
         }
 
+        [Authorize(Roles = "Admin")]
         [HttpDelete("{id}")]
         public async Task<ActionResult> Delete(Guid id)
         {

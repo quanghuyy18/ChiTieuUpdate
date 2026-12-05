@@ -1,3 +1,4 @@
+using GroupExpenseManager.Application.Auth;
 using GroupExpenseManager.Application.Expenses;
 using GroupExpenseManager.Application.Groups;
 using GroupExpenseManager.Application.Users;
@@ -15,6 +16,7 @@ namespace GroupExpenseManager.Application
             });
 
             // Register Application Services
+            services.AddScoped<IAuthService, AuthService>();
             services.AddScoped<IGroupAppService, GroupAppService>();
             services.AddScoped<IUserAppService, UserAppService>();
             services.AddScoped<IExpenseAppService, ExpenseAppService>();

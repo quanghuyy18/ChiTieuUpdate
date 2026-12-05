@@ -1,5 +1,6 @@
 using GroupExpenseManager.Application.Expenses;
 using GroupExpenseManager.Application.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -11,6 +12,7 @@ using System.Threading.Tasks;
 namespace GroupExpenseManager.Api.Controllers
 {
     [ApiController]
+    [Authorize]
     [Route("api/[controller]")]
     public class ExpensesController : ControllerBase
     {
@@ -91,6 +93,7 @@ namespace GroupExpenseManager.Api.Controllers
             return Ok(result);
         }
 
+        [Authorize(Roles = "Admin")]
         [HttpPost("settle")]
         public async Task<ActionResult> SettleAll([FromQuery] Guid groupId)
         {

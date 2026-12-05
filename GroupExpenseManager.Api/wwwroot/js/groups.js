@@ -10,15 +10,22 @@ let currentDetailGroup = null;
 let currentDetailTxType = 'all';
 let searchDebounceTimer = null;
 
-document.addEventListener('DOMContentLoaded', () => {
-    loadUsers();
-    loadGroups();
+document.addEventListener('DOMContentLoaded', async () => {
+    try {
+        await window.Auth.requireAuth();
+        if (!window.Auth.isAdmin()) {
+            const createBtn = document.querySelector('button[onclick="openModal()"]');
+            if (createBtn) createBtn.style.display = 'none';
+        }
+        loadUsers();
+        loadGroups();
 
-    document.addEventListener('keydown', (e) => {
-        if (e.key !== 'Escape') return;
-        closeModal();
-        closeDetailModal();
-    });
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            closeModal();
+            closeDetailModal();
+        });
+    } catch { }
 });
 
 function handleGroupSearchInput() {
@@ -29,7 +36,7 @@ function handleGroupSearchInput() {
 }
 
 function loadUsers() {
-    return fetch(window.buildApiUrl('/api/users'), { cache: 'no-store' })
+    return fetch(window.buildApiUrl('/api/users/directory'), { cache: 'no-store' })
         .then(response => (response.ok ? response.json() : []))
         .then(data => {
             allUsers = Array.isArray(data) ? data : [];

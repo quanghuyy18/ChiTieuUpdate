@@ -7,14 +7,21 @@ let currentMembers = [];
 let currentMemberFilter = 'all';
 let currentGroupName = '';
 
-document.addEventListener('DOMContentLoaded', () => {
-    loadGroupsForSelect();
+document.addEventListener('DOMContentLoaded', async () => {
+    try {
+        await window.Auth.requireAuth();
+        const settleBtn = document.getElementById('openSettleBtn');
+        if (settleBtn && !window.Auth.isAdmin()) {
+            settleBtn.style.display = 'none';
+        }
+        loadGroupsForSelect();
 
-    document.addEventListener('keydown', (e) => {
-        if (e.key !== 'Escape') return;
-        closeMemberDetailModal();
-        closeSettleConfirmModal();
-    });
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            closeMemberDetailModal();
+            closeSettleConfirmModal();
+        });
+    } catch { }
 });
 
 function loadGroupsForSelect() {
@@ -79,7 +86,7 @@ function loadSettlements() {
             if (!res.ok) throw new Error('Failed to load settlements');
             return res.json();
         }),
-        fetch(window.buildApiUrl('/api/users'))
+        fetch(window.buildApiUrl('/api/users/directory'))
             .then(res => (res.ok ? res.json() : []))
             .catch(() => [])
     ])

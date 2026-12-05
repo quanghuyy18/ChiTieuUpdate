@@ -1,6 +1,12 @@
+using GroupExpenseManager.Api.Authentication;
+using GroupExpenseManager.Api.Middleware;
+using GroupExpenseManager.Api.Services;
 using GroupExpenseManager.Application;
+using GroupExpenseManager.Application.Interfaces;
 using GroupExpenseManager.Infrastructure;
+using GroupExpenseManager.Infrastructure.Identity;
 using GroupExpenseManager.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -15,8 +21,14 @@ using System.Linq;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
+
+builder.Services.AddAuthentication("Bearer")
+    .AddScheme<AuthenticationSchemeOptions, BearerTokenAuthenticationHandler>("Bearer", _ => { });
+builder.Services.AddAuthorization();
 
 var allowedOrigins = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 {
@@ -70,6 +82,9 @@ using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
     await dbContext.Database.MigrateAsync();
+
+    var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHashingService>();
+    await AccountSeedService.EnsureAccountsSeededAsync(dbContext, passwordHasher);
 }
 
 app.UseForwardedHeaders();
@@ -91,8 +106,12 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 
 app.UseCors("FrontendPolicy");
+app.UseAuthentication();
+app.UseMiddleware<SecurityExceptionMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok", timestamp = DateTime.UtcNow }));
 
 app.Run();
+
+public partial class Program { }

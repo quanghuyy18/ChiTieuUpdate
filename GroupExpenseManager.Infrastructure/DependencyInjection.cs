@@ -1,4 +1,5 @@
 using GroupExpenseManager.Application.Interfaces;
+using GroupExpenseManager.Infrastructure.Identity;
 using GroupExpenseManager.Infrastructure.Persistence;
 using GroupExpenseManager.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +18,8 @@ namespace GroupExpenseManager.Infrastructure
 
             services.AddScoped<IApplicationDbContext>(provider => provider.GetRequiredService<ApplicationDbContext>());
             services.AddScoped<IImageStorageService, CloudinaryImageStorageService>();
+            services.AddSingleton<IPasswordHashingService, PasswordHashingService>();
+            services.AddSingleton<IJwtTokenService, JwtTokenService>();
 
             return services;
         }

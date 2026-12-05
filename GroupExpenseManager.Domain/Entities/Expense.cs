@@ -13,6 +13,9 @@ namespace GroupExpenseManager.Domain.Entities
         public string? ImagePath { get; set; }
         public bool IsDeleted { get; set; } = false;
         public string? DeleteReason { get; set; }
+        public Guid? CreatedByUserId { get; set; }
+        public Guid? DeletedByUserId { get; set; }
+        public DateTime? DeletedAt { get; set; }
 
         // Foreign keys
         public Guid GroupId { get; set; }

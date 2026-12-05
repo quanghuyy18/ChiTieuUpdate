@@ -11,6 +11,9 @@ namespace GroupExpenseManager.Application.Interfaces
         DbSet<Group> Groups { get; }
         DbSet<Expense> Expenses { get; }
         DbSet<ExpenseSplit> ExpenseSplits { get; }
+        DbSet<ActivityLog> ActivityLogs { get; }
+        DbSet<PasswordResetOtp> PasswordResetOtps { get; }
+        DbSet<PasswordResetRequest> PasswordResetRequests { get; }
 
         Task<int> SaveChangesAsync(CancellationToken cancellationToken);
     }

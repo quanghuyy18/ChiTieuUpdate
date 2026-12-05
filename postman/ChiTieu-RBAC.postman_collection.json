@@ -1,0 +1,118 @@
+{
+  "info": {
+    "name": "ChiTieu Nhom RBAC & Security API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5249" },
+    { "key": "adminToken", "value": "" },
+    { "key": "userToken", "value": "" },
+    { "key": "userId", "value": "" },
+    { "key": "groupId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Unauthenticated /api/users (Expect 401)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/users" }
+    },
+    {
+      "name": "2. Login Admin ngohuy (Default 123456)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"username\": \"ngohuy\",\n  \"password\": \"123456\"\n}" },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "3. Force Change Password",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"currentPassword\": \"123456\",\n  \"newPassword\": \"AdminPass123\",\n  \"confirmPassword\": \"AdminPass123\"\n}" },
+        "url": "{{baseUrl}}/api/auth/change-password"
+      }
+    },
+    {
+      "name": "4. Admin Get Users (Expect 200)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+        "url": "{{baseUrl}}/api/users?page=1&pageSize=10"
+      }
+    },
+    {
+      "name": "5. User Get /api/users (Expect 403)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": "{{baseUrl}}/api/users"
+      }
+    },
+    {
+      "name": "6. User Self-Escalation PUT /api/users/{{userId}} (Expect 403)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{userToken}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"Huy\",\n  \"role\": \"Admin\"\n}" },
+        "url": "{{baseUrl}}/api/users/{{userId}}"
+      }
+    },
+    {
+      "name": "7. Forgot Password Request OTP",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"username\": \"phong\",\n  \"name\": \"Phong\",\n  \"phoneNumber\": \"0900000000\"\n}" },
+        "url": "{{baseUrl}}/api/auth/forgot-password/request-otp"
+      }
+    },
+    {
+      "name": "8. Admin Issue OTP",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"mode\": \"issue_otp\"\n}" },
+        "url": "{{baseUrl}}/api/users/{{userId}}/admin-reset-password"
+      }
+    },
+    {
+      "name": "9. Reset Password With OTP",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"username\": \"phong\",\n  \"otp\": \"123456\",\n  \"newPassword\": \"PhongPass123\",\n  \"confirmPassword\": \"PhongPass123\"\n}" },
+        "url": "{{baseUrl}}/api/auth/forgot-password/reset-with-otp"
+      }
+    },
+    {
+      "name": "10. Admin Lock User",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"status\": \"Locked\"\n}" },
+        "url": "{{baseUrl}}/api/users/{{userId}}/status"
+      }
+    },
+    {
+      "name": "11. Admin Activity Logs",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+        "url": "{{baseUrl}}/api/auth/activity-logs?page=1&pageSize=20"
+      }
+    }
+  ]
+}

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Đăng Nhập - ChiTiêu Nhóm</title>
+    <meta name="theme-color" content="#7c3aed">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="./css/style.css?v=20">
+</head>
+
+<body class="auth-page-body">
+
+    <main class="auth-shell">
+        <section class="auth-card" aria-label="Đăng nhập hệ thống">
+            <div class="auth-brand">
+                <div class="brand-mark auth-brand-mark">
+                    <i class="fa-solid fa-wallet"></i>
+                </div>
+                <h1 class="auth-title">ChiTiêu Nhóm</h1>
+                <p class="auth-subtitle">Đăng nhập để quản lý chi tiêu và quyết toán minh bạch</p>
+            </div>
+
+            <div id="loginAlert" class="auth-alert" style="display: none;"></div>
+
+            <form id="loginForm" class="auth-form" onsubmit="handleLoginSubmit(event)">
+                <div class="form-group">
+                    <label for="loginUsername">Tên đăng nhập (Username)</label>
+                    <div class="input-with-icon">
+                        <i class="fa-solid fa-user input-leading-icon"></i>
+                        <input type="text" id="loginUsername" autocomplete="username" placeholder="Ví dụ: ngohuy" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="loginPassword">Mật khẩu</label>
+                    <div class="input-with-icon">
+                        <i class="fa-solid fa-lock input-leading-icon"></i>
+                        <input type="password" id="loginPassword" autocomplete="current-password" placeholder="Nhập mật khẩu" required>
+                        <button type="button" class="toggle-password-btn" tabindex="-1" onclick="togglePasswordVisibility('loginPassword', this)" aria-label="Hiện hoặc ẩn mật khẩu">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="auth-helper-row">
+                    <span class="auth-hint-text"><i class="fa-solid fa-shield-halved"></i> Phiên bảo mật JWT</span>
+                    <button type="button" class="auth-link-btn" onclick="openForgotModal()">Quên mật khẩu?</button>
+                </div>
+
+                <button type="submit" id="loginSubmitBtn" class="btn btn-primary auth-submit-btn">
+                    <i class="fa-solid fa-right-to-bracket"></i> Đăng nhập
+                </button>
+            </form>
+        </section>
+    </main>
+
+    <!-- Forgot Password Modal -->
+    <div id="forgotPasswordModal" class="modal" style="display: none;" role="dialog" aria-modal="true" onclick="if (event.target === this) closeForgotModal()">
+        <div class="modal-content" style="max-width: 480px;">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-key"></i> Khôi phục mật khẩu</h3>
+                <button type="button" class="modal-close" onclick="closeForgotModal()" aria-label="Đóng">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div id="forgotAlert" class="auth-alert" style="display: none;"></div>
+
+                <div id="forgotStep1">
+                    <p class="auth-modal-desc">
+                        Nhập chính xác <strong>Username</strong>, <strong>Họ tên</strong> và <strong>Số điện thoại đã đăng ký</strong> để yêu cầu mã OTP xác minh.
+                    </p>
+                    <div class="form-group">
+                        <label for="fpUsername">Username</label>
+                        <input type="text" id="fpUsername" placeholder="Ví dụ: huy">
+                    </div>
+                    <div class="form-group">
+                        <label for="fpName">Họ tên đầy đủ</label>
+                        <input type="text" id="fpName" placeholder="Ví dụ: Huy">
+                    </div>
+                    <div class="form-group">
+                        <label for="fpPhone">Số điện thoại đã đăng ký</label>
+                        <input type="text" id="fpPhone" placeholder="Ví dụ: 0912345678">
+                    </div>
+                    <button type="button" id="fpRequestBtn" class="btn btn-primary" style="width: 100%;" onclick="submitForgotStep1()">
+                        <i class="fa-solid fa-paper-plane"></i> Gửi yêu cầu xác minh OTP
+                    </button>
+                </div>
+
+                <div id="forgotStep2" style="display: none;">
+                    <div class="auth-info-box">
+                        <i class="fa-solid fa-circle-info"></i>
+                        <div id="fpStep2Message"></div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="fpOtp">Mã OTP (6 chữ số)</label>
+                        <input type="text" id="fpOtp" maxlength="6" placeholder="Nhập mã OTP từ SMS hoặc Admin cấp">
+                    </div>
+                    <div class="form-group">
+                        <label for="fpNewPassword">Mật khẩu mới (tối thiểu 8 ký tự, có chữ và số)</label>
+                        <div class="input-with-icon">
+                            <i class="fa-solid fa-lock input-leading-icon"></i>
+                            <input type="password" id="fpNewPassword" placeholder="Nhập mật khẩu mới">
+                            <button type="button" class="toggle-password-btn" tabindex="-1" onclick="togglePasswordVisibility('fpNewPassword', this)" aria-label="Hiện/ẩn mật khẩu">
+                                <i class="fa-regular fa-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="fpConfirmPassword">Xác nhận mật khẩu mới</label>
+                        <div class="input-with-icon">
+                            <i class="fa-solid fa-lock input-leading-icon"></i>
+                            <input type="password" id="fpConfirmPassword" placeholder="Nhập lại mật khẩu mới">
+                            <button type="button" class="toggle-password-btn" tabindex="-1" onclick="togglePasswordVisibility('fpConfirmPassword', this)" aria-label="Hiện/ẩn mật khẩu">
+                                <i class="fa-regular fa-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 10px;">
+                        <button type="button" class="btn btn-secondary" onclick="backToForgotStep1()">Quay lại</button>
+                        <button type="button" id="fpResetBtn" class="btn btn-primary" style="flex: 1;" onclick="submitForgotStep2()">
+                            <i class="fa-solid fa-check"></i> Xác nhận đặt lại mật khẩu
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="./js/config.js?v=3"></script>
+    <script src="./js/auth.js?v=1"></script>
+    <script src="./js/login.js?v=1"></script>
+</body>
+
+</html>
