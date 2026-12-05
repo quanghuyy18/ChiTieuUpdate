@@ -24,6 +24,9 @@
         if (/^(https?:)?\/\//i.test(path) || path.startsWith('data:') || path.startsWith('blob:')) {
             return path;
         }
+        if (path.startsWith('/uploads/')) {
+            return `.${path}`;
+        }
         const normalized = path.startsWith('/') ? path : `/${path}`;
         return `${apiBaseUrl}${normalized}`;
     };
