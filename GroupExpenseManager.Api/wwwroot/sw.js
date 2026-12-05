@@ -1,7 +1,7 @@
 // Service Worker for ChiTieu Nhom PWA
 // Only caches static application shell; NEVER caches /api/ or /uploads/ financial data.
 
-const CACHE_VERSION = 'chitieu-shell-v4';
+const CACHE_VERSION = 'chitieu-shell-v6';
 const STATIC_SHELL_URLS = [
     './',
     './index.html',
@@ -9,9 +9,9 @@ const STATIC_SHELL_URLS = [
     './groups.html',
     './users.html',
     './manifest.webmanifest',
-    './css/style.css?v=16',
+    './css/style.css?v=18',
     './js/config.js?v=3',
-    './js/app.js?v=13',
+    './js/app.js?v=15',
     './js/settlements.js?v=6',
     './js/groups.js?v=8',
     './js/users.js?v=6',

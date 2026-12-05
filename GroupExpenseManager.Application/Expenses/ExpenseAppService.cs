@@ -68,6 +68,8 @@ namespace GroupExpenseManager.Application.Expenses
                     Date = x.Date,
                     PaidByName = x.PaidBy != null ? x.PaidBy.Name : "N/A",
                     ImagePath = x.ImagePath,
+                    IsDeleted = x.IsDeleted,
+                    DeleteReason = x.DeleteReason,
                     Splits = x.Splits
                         .Where(s => s.User != null && s.User.IsDelete == 0) // Chỉ lấy người chưa xóa
                         .Select(s => new ExpenseSplitDto
@@ -79,8 +81,13 @@ namespace GroupExpenseManager.Application.Expenses
                 .ToListAsync();
         }
 
-        public async Task DeleteExpenseAsync(Guid id)
+        public async Task DeleteExpenseAsync(Guid id, string reason)
         {
+            if (string.IsNullOrWhiteSpace(reason))
+            {
+                throw new ArgumentException("Vui lòng nhập lý do xóa.", nameof(reason));
+            }
+
             var entity = await _context.Expenses
                 .FirstOrDefaultAsync(x => x.Id == id);
 
@@ -89,7 +96,8 @@ namespace GroupExpenseManager.Application.Expenses
                 throw new Exception($"Expense with id {id} not found.");
             }
 
-            _context.Expenses.Remove(entity);
+            entity.IsDeleted = true;
+            entity.DeleteReason = reason.Trim();
             await _context.SaveChangesAsync(default);
         }
 
@@ -103,11 +111,11 @@ namespace GroupExpenseManager.Application.Expenses
 
             var activeUserIds = activeUsers.Keys.ToHashSet();
 
-            // 2. Lấy tất cả chi tiêu trong nhóm
+            // 2. Lấy tất cả chi tiêu chưa tất toán và chưa bị xóa trong nhóm
             var expenses = await _context.Expenses
                 .AsNoTracking()
                 .Include(x => x.Splits)
-                .Where(x => x.GroupId == groupId && !x.IsSettled)
+                .Where(x => x.GroupId == groupId && !x.IsSettled && !x.IsDeleted)
                 .ToListAsync();
 
             // 3. Tính toán nợ trực tiếp giữa các cặp (Pairwise Debts)
@@ -196,7 +204,7 @@ namespace GroupExpenseManager.Application.Expenses
         public async Task SettleAllExpensesAsync(Guid groupId)
         {
             var expenses = await _context.Expenses
-                .Where(x => x.GroupId == groupId && !x.IsSettled)
+                .Where(x => x.GroupId == groupId && !x.IsSettled && !x.IsDeleted)
                 .ToListAsync();
 
             foreach (var expense in expenses)

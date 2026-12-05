@@ -10,6 +10,7 @@ namespace GroupExpenseManager.Application.Expenses.Commands
     public class DeleteExpenseCommand : IRequest<Unit>
     {
         public Guid Id { get; set; }
+        public string Reason { get; set; } = string.Empty;
     }
 
     public class DeleteExpenseCommandHandler : IRequestHandler<DeleteExpenseCommand, Unit>
@@ -31,7 +32,13 @@ namespace GroupExpenseManager.Application.Expenses.Commands
                 throw new Exception($"Expense with id {request.Id} not found.");
             }
 
-            _context.Expenses.Remove(entity);
+            if (string.IsNullOrWhiteSpace(request.Reason))
+            {
+                throw new ArgumentException("Vui lòng nhập lý do xóa.", nameof(request.Reason));
+            }
+
+            entity.IsDeleted = true;
+            entity.DeleteReason = request.Reason.Trim();
             await _context.SaveChangesAsync(cancellationToken);
 
             return Unit.Value;

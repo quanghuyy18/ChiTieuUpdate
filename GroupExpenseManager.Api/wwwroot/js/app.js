@@ -153,14 +153,15 @@ function updateExpenseStats(expenses) {
     const badgeEl = document.getElementById('expenseCountBadge');
 
     const list = Array.isArray(expenses) ? expenses : [];
-    const total = list.reduce((sum, exp) => sum + (Number(exp.amount) || 0), 0);
+    const activeList = list.filter(exp => !exp.isDeleted);
+    const total = activeList.reduce((sum, exp) => sum + (Number(exp.amount) || 0), 0);
 
     if (totalEl) totalEl.textContent = formatMoney(total);
-    if (countEl) countEl.textContent = `${list.length} khoản`;
-    if (badgeEl) badgeEl.textContent = `${list.length} mục`;
+    if (countEl) countEl.textContent = `${activeList.length} khoản`;
+    if (badgeEl) badgeEl.textContent = `${activeList.length} mục`;
     if (latestEl) {
-        if (list.length > 0) {
-            const sorted = [...list].sort((a, b) => new Date(b.date) - new Date(a.date));
+        if (activeList.length > 0) {
+            const sorted = [...activeList].sort((a, b) => new Date(b.date) - new Date(a.date));
             latestEl.textContent = formatMoney(sorted[0].amount);
         } else {
             latestEl.textContent = '—';
@@ -178,17 +179,24 @@ function renderExpenses(expenses) {
     }
 
     tableBody.innerHTML = expenses.map(exp => {
-        // Tạo chuỗi hiển thị chi tiết chia tiền
-        const splitsHtml = exp.splits && exp.splits.length > 0
-            ? `<div style="display: flex; flex-wrap: wrap; gap: 6px;">` +
-            exp.splits.map(s => `
-                <span class="chip">
-                    <span style="font-weight: 500; color: var(--text-muted);">${escapeHtml(s.userName)}:</span>
-                    <span style="color: var(--text); font-weight: 700;">${formatMoney(s.owedAmount)}</span>
-                </span>
-              `).join('') +
-            `</div>`
-            : '<span style="color: var(--text-muted);">Chưa chia</span>';
+        const isDeleted = Boolean(exp.isDeleted);
+
+        // Tạo chuỗi hiển thị chi tiết chia tiền hoặc lý do xóa nếu bill đã bị xóa
+        const splitsHtml = isDeleted
+            ? `<div class="deleted-reason-box">
+                    <span class="deleted-badge"><i class="fa-solid fa-ban"></i> Đã xóa</span>
+                    <span class="deleted-reason-text">${escapeHtml(exp.deleteReason || 'Không có lý do')}</span>
+               </div>`
+            : (exp.splits && exp.splits.length > 0
+                ? `<div style="display: flex; flex-wrap: wrap; gap: 6px;">` +
+                exp.splits.map(s => `
+                    <span class="chip">
+                        <span style="font-weight: 500; color: var(--text-muted);">${escapeHtml(s.userName)}:</span>
+                        <span style="color: var(--text); font-weight: 700;">${formatMoney(s.owedAmount)}</span>
+                    </span>
+                  `).join('') +
+                `</div>`
+                : '<span style="color: var(--text-muted);">Chưa chia</span>');
 
         const expDate = new Date(exp.date);
         const timeStr = expDate.toLocaleTimeString('vi-VN', {
@@ -205,14 +213,7 @@ function renderExpenses(expenses) {
         try {
             const items = JSON.parse(exp.title);
             if (Array.isArray(items)) {
-                titleHtml = `
-                    <div class="expense-subbox">
-                        <div class="expense-subbox-label">Danh sách đồ:</div>
-                        <ul class="expense-subbox-list">
-                            ${items.map(item => `<li>${escapeHtml(item.name)} (${formatMoney(item.price)})</li>`).join('')}
-                        </ul>
-                    </div>
-                `;
+                titleHtml = `<a href="#" class="expense-items-link" onclick="openItemsPopup('${escapeHtml(exp.id)}'); return false;" title="Nhấn để xem danh sách đồ"><i class="fa-solid fa-list-ul"></i><span>Danh sách đồ</span></a>`;
             }
         } catch (e) {
             // Not JSON, use as is
@@ -223,8 +224,14 @@ function renderExpenses(expenses) {
             ? `<img src="${escapeHtml(resolvedImageUrl)}" class="expense-thumb" alt="Ảnh chi tiêu" title="Nhấn để phóng to" loading="lazy" decoding="async" onclick="openImageLightbox('${escapeHtml(resolvedImageUrl)}')">`
             : `<span style="color: var(--text-muted); font-size: 0.82rem;">—</span>`;
 
+        const actionHtml = isDeleted
+            ? `<span class="deleted-action-label"><i class="fa-solid fa-ban"></i> Đã xóa</span>`
+            : `<button type="button" class="btn btn-danger btn-sm" onclick="openDeleteModal('${exp.id}')" title="Xóa khoản chi này">
+                   <i class="fa-solid fa-trash"></i> <span>Xóa</span>
+               </button>`;
+
         return `
-            <tr>
+            <tr class="${isDeleted ? 'expense-row-deleted' : ''}">
                 <td class="col-title" data-label="Tiêu đề">${titleHtml}</td>
                 <td class="col-compact" data-label="Thời gian">
                     <div class="expense-time-box">
@@ -244,9 +251,7 @@ function renderExpenses(expenses) {
                 <td class="col-splits" data-label="Chi tiết chia">${splitsHtml}</td>
                 <td class="col-actions" data-label="Thao tác">
                     <div class="table-actions">
-                        <button type="button" class="btn btn-danger btn-sm" onclick="deleteExpense('${exp.id}')" title="Xóa khoản chi này">
-                            <i class="fa-solid fa-trash"></i> <span>Xóa</span>
-                        </button>
+                        ${actionHtml}
                     </div>
                 </td>
             </tr>
@@ -254,20 +259,104 @@ function renderExpenses(expenses) {
     }).join('');
 }
 
-function deleteExpense(id) {
-    if (!confirm('Bạn có chắc chắn muốn xóa khoản chi này?')) return;
+let pendingDeleteExpenseId = null;
 
-    fetch(`${apiUrl}/${id}`, {
-        method: 'DELETE'
-    })
-        .then(response => {
-            if (response.ok) {
-                loadExpenses();
-            } else {
-                alert('Xóa thất bại!');
+function openDeleteModal(id) {
+    const exp = currentExpenses.find(e => String(e.id) === String(id));
+    if (!exp || exp.isDeleted) return;
+
+    pendingDeleteExpenseId = exp.id;
+    const modal = document.getElementById('deleteExpenseModal');
+    const summaryEl = document.getElementById('deleteExpenseSummary');
+    const reasonInput = document.getElementById('deleteReasonInput');
+    const errorEl = document.getElementById('deleteReasonError');
+    const confirmBtn = document.getElementById('confirmDeleteBtn');
+
+    if (!modal || !reasonInput) return;
+
+    const d = new Date(exp.date);
+    const timeStr = !isNaN(d.getTime())
+        ? `${d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} • ${d.toLocaleDateString('vi-VN', { year: 'numeric', month: '2-digit', day: '2-digit' })}`
+        : '';
+
+    if (summaryEl) {
+        summaryEl.innerHTML = `
+            <div><strong>Người trả:</strong> ${escapeHtml(exp.paidByName || 'N/A')}</div>
+            <div><strong>Số tiền:</strong> ${formatMoney(exp.amount)}</div>
+            ${timeStr ? `<div><strong>Thời gian:</strong> ${timeStr}</div>` : ''}
+        `;
+    }
+
+    reasonInput.value = '';
+    if (errorEl) errorEl.style.display = 'none';
+    if (confirmBtn) {
+        confirmBtn.disabled = false;
+        confirmBtn.innerHTML = '<i class="fa-solid fa-trash"></i> Xác nhận xóa';
+    }
+
+    modal.style.display = 'flex';
+    setTimeout(() => reasonInput.focus(), 50);
+}
+
+function closeDeleteModal() {
+    const modal = document.getElementById('deleteExpenseModal');
+    if (modal) {
+        modal.style.display = 'none';
+    }
+    pendingDeleteExpenseId = null;
+}
+
+async function confirmDeleteExpense() {
+    if (!pendingDeleteExpenseId) return;
+
+    const reasonInput = document.getElementById('deleteReasonInput');
+    const errorEl = document.getElementById('deleteReasonError');
+    const confirmBtn = document.getElementById('confirmDeleteBtn');
+    const reason = reasonInput ? reasonInput.value.trim() : '';
+
+    if (!reason) {
+        if (errorEl) errorEl.style.display = 'block';
+        if (reasonInput) reasonInput.focus();
+        return;
+    }
+
+    if (confirmBtn) {
+        confirmBtn.disabled = true;
+        confirmBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang xóa...';
+    }
+
+    try {
+        const response = await fetch(`${apiUrl}/${pendingDeleteExpenseId}`, {
+            method: 'DELETE',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ reason })
+        });
+
+        if (response.ok) {
+            closeDeleteModal();
+            loadExpenses();
+        } else {
+            let errMsg = 'Xóa thất bại!';
+            try {
+                const errData = await response.json();
+                if (errData && errData.message) errMsg = errData.message;
+            } catch (_) { }
+            alert(errMsg);
+            if (confirmBtn) {
+                confirmBtn.disabled = false;
+                confirmBtn.innerHTML = '<i class="fa-solid fa-trash"></i> Xác nhận xóa';
             }
-        })
-        .catch(error => console.error('Error deleting expense:', error));
+        }
+    } catch (error) {
+        console.error('Error deleting expense:', error);
+        alert('Có lỗi xảy ra khi xóa khoản chi.');
+        if (confirmBtn) {
+            confirmBtn.disabled = false;
+            confirmBtn.innerHTML = '<i class="fa-solid fa-trash"></i> Xác nhận xóa';
+        }
+    }
 }
 
 function openModal() {
@@ -738,3 +827,71 @@ function escapeHtml(text) {
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
 }
+
+
+function openItemsPopup(expenseId) {
+    const exp = currentExpenses.find(e => String(e.id) === String(expenseId));
+    const modal = document.getElementById('expenseItemsModal');
+    const listEl = document.getElementById('itemsPopupList');
+    const subtitleEl = document.getElementById('itemsPopupSubtitle');
+    const totalEl = document.getElementById('itemsPopupTotal');
+
+    if (!exp || !modal || !listEl || !subtitleEl || !totalEl) return;
+
+    let items = [];
+    try {
+        const parsed = JSON.parse(exp.title);
+        if (Array.isArray(parsed)) {
+            items = parsed;
+        }
+    } catch (e) {
+        items = [];
+    }
+
+    const d = new Date(exp.date);
+    const timeStr = !isNaN(d.getTime())
+        ? `${d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} • ${d.toLocaleDateString('vi-VN', { year: 'numeric', month: '2-digit', day: '2-digit' })}`
+        : '';
+
+    const metaParts = [];
+    if (exp.paidByName) metaParts.push(`Người trả: ${exp.paidByName}`);
+    if (timeStr) metaParts.push(timeStr);
+    subtitleEl.textContent = metaParts.join('  |  ');
+
+    if (items.length === 0) {
+        listEl.innerHTML = `<li class="items-popup-empty">Không có mục đồ nào.</li>`;
+    } else {
+        listEl.innerHTML = items.map((item, idx) => `
+            <li class="items-popup-row">
+                <span class="items-popup-name">
+                    <span class="items-popup-index">${idx + 1}</span>
+                    <span>${escapeHtml(item.name || '')}</span>
+                </span>
+                <span class="items-popup-price">${formatMoney(item.price || 0)}</span>
+            </li>
+        `).join('');
+    }
+
+    totalEl.textContent = formatMoney(exp.amount || 0);
+    modal.style.display = 'flex';
+}
+
+function closeItemsPopup() {
+    const modal = document.getElementById('expenseItemsModal');
+    if (modal) {
+        modal.style.display = 'none';
+    }
+}
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        const itemsModal = document.getElementById('expenseItemsModal');
+        if (itemsModal && itemsModal.style.display === 'flex') {
+            closeItemsPopup();
+        }
+        const deleteModal = document.getElementById('deleteExpenseModal');
+        if (deleteModal && deleteModal.style.display === 'flex') {
+            closeDeleteModal();
+        }
+    }
+});

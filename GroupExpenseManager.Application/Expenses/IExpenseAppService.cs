@@ -8,7 +8,7 @@ namespace GroupExpenseManager.Application.Expenses
     {
         Task<Guid> CreateExpenseAsync(CreateExpenseDto dto);
         Task<List<ExpenseDto>> GetExpensesAsync(Guid groupId, DateTime? date = null);
-        Task DeleteExpenseAsync(Guid id);
+        Task DeleteExpenseAsync(Guid id, string reason);
         Task<List<SettlementDto>> GetSettlementsAsync(Guid groupId);
         Task SettleAllExpensesAsync(Guid groupId);
     }
@@ -39,6 +39,8 @@ namespace GroupExpenseManager.Application.Expenses
         public DateTime Date { get; set; }
         public string PaidByName { get; set; } = string.Empty;
         public string? ImagePath { get; set; }
+        public bool IsDeleted { get; set; }
+        public string? DeleteReason { get; set; }
         public List<ExpenseSplitDto> Splits { get; set; } = new List<ExpenseSplitDto>();
     }
 

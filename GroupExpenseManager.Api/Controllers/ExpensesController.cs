@@ -99,10 +99,21 @@ namespace GroupExpenseManager.Api.Controllers
         }
 
         [HttpDelete("{id}")]
-        public async Task<ActionResult> Delete(Guid id)
+        public async Task<ActionResult> Delete(Guid id, [FromBody] DeleteExpenseRequest? request = null, [FromQuery] string? reason = null)
         {
-            await _expenseAppService.DeleteExpenseAsync(id);
+            var finalReason = (request?.Reason ?? reason)?.Trim();
+            if (string.IsNullOrWhiteSpace(finalReason))
+            {
+                return BadRequest(new { message = "Vui lòng nhập lý do xóa." });
+            }
+
+            await _expenseAppService.DeleteExpenseAsync(id, finalReason);
             return NoContent();
         }
+    }
+
+    public class DeleteExpenseRequest
+    {
+        public string Reason { get; set; } = string.Empty;
     }
 }

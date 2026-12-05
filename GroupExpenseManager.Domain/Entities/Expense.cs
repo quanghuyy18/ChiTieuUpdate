@@ -11,6 +11,8 @@ namespace GroupExpenseManager.Domain.Entities
         public DateTime Date { get; set; } = DateTime.UtcNow;
         public bool IsSettled { get; set; } = false;
         public string? ImagePath { get; set; }
+        public bool IsDeleted { get; set; } = false;
+        public string? DeleteReason { get; set; }
 
         // Foreign keys
         public Guid GroupId { get; set; }

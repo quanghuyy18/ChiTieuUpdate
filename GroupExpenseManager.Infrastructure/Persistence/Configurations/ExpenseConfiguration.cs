@@ -13,6 +13,9 @@ namespace GroupExpenseManager.Infrastructure.Persistence.Configurations
 
             builder.Property(x => x.ImagePath)
                 .HasMaxLength(500);
+
+            builder.Property(x => x.DeleteReason)
+                .HasMaxLength(500);
         }
     }
 }

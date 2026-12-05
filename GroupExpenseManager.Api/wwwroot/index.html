@@ -17,7 +17,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="./css/style.css?v=16">
+    <link rel="stylesheet" href="./css/style.css?v=18">
 </head>
 
 <body>
@@ -282,8 +282,55 @@
         </div>
     </div>
 
+    <!-- Expense Items Popup Modal -->
+    <div id="expenseItemsModal" class="modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="itemsPopupTitle" onclick="if (event.target === this) closeItemsPopup()">
+        <div class="modal-content expense-items-modal">
+            <div class="modal-header">
+                <div>
+                    <h3 id="itemsPopupTitle"><i class="fa-solid fa-list-ul"></i> Danh sách đồ</h3>
+                    <div id="itemsPopupSubtitle" class="items-popup-subtitle"></div>
+                </div>
+            </div>
+            <div class="modal-body">
+                <ul id="itemsPopupList" class="items-popup-list"></ul>
+                <div class="items-popup-footer">
+                    <span>Tổng cộng</span>
+                    <strong id="itemsPopupTotal">0 ₫</strong>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" onclick="closeItemsPopup()">Đóng</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Expense Reason Modal -->
+    <div id="deleteExpenseModal" class="modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle" onclick="if (event.target === this) closeDeleteModal()">
+        <div class="modal-content delete-expense-modal">
+            <div class="modal-header">
+                <div>
+                    <h3 id="deleteModalTitle"><i class="fa-solid fa-trash-can"></i> Xóa khoản chi</h3>
+                </div>
+            </div>
+            <div class="modal-body">
+                <div id="deleteExpenseSummary" class="delete-expense-summary"></div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="deleteReasonInput">Lý do xóa <span style="color: #dc2626;">*</span></label>
+                    <textarea id="deleteReasonInput" class="delete-reason-input" rows="3" maxlength="500" placeholder="Nhập lý do xóa khoản chi này (bắt buộc)..." oninput="document.getElementById('deleteReasonError').style.display = 'none';"></textarea>
+                    <div id="deleteReasonError" class="delete-reason-error" style="display: none;">Vui lòng nhập lý do xóa trước khi xác nhận.</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" onclick="closeDeleteModal()">Hủy</button>
+                <button type="button" id="confirmDeleteBtn" class="btn btn-danger" onclick="confirmDeleteExpense()">
+                    <i class="fa-solid fa-trash"></i> Xác nhận xóa
+                </button>
+            </div>
+        </div>
+    </div>
+
     <script src="./js/config.js?v=3"></script>
-    <script src="./js/app.js?v=13"></script>
+    <script src="./js/app.js?v=15"></script>
     <script src="./js/pwa.js?v=2" defer></script>
 </body>
 
