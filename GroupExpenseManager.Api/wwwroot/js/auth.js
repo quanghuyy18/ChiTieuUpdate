@@ -153,6 +153,9 @@
                 </div>
             </div>
             <div class="header-user-actions">
+                <button type="button" class="btn-header-icon btn-scroll-top" onclick="window.Auth.scrollToTop()" title="Về đầu trang" aria-label="Về đầu trang">
+                    <i class="fa-solid fa-arrow-up"></i>
+                </button>
                 <a href="./change-password.html" class="btn-header-icon" title="Đổi mật khẩu">
                     <i class="fa-solid fa-key"></i>
                 </a>
@@ -163,6 +166,33 @@
         `;
 
         headerInner.appendChild(bar);
+        ensureBackToTopFab();
+    }
+
+    function scrollToTop() {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function ensureBackToTopFab() {
+        if (document.getElementById('backToTopFab')) return;
+        const fab = document.createElement('button');
+        fab.id = 'backToTopFab';
+        fab.type = 'button';
+        fab.className = 'back-to-top-fab';
+        fab.title = 'Về đầu trang';
+        fab.setAttribute('aria-label', 'Về đầu trang');
+        fab.innerHTML = '<i class="fa-solid fa-arrow-up"></i>';
+        fab.addEventListener('click', scrollToTop);
+        document.body.appendChild(fab);
+
+        const updateScrollState = () => {
+            const y = window.scrollY || document.documentElement.scrollTop || 0;
+            fab.classList.toggle('is-visible', y > 120);
+            const header = document.querySelector('.app-header');
+            if (header) header.classList.toggle('is-scrolled', y > 12);
+        };
+        window.addEventListener('scroll', updateScrollState, { passive: true });
+        updateScrollState();
     }
 
     async function verifySession({ allowMustChangePassword = false } = {}) {
@@ -234,6 +264,7 @@
         getCurrentUser: () => currentUserProfile,
         isAdmin: () => Boolean(currentUserProfile && currentUserProfile.role === 'Admin'),
         logout,
+        scrollToTop,
         showToast,
         escapeHtml
     };

@@ -20,7 +20,7 @@ namespace GroupExpenseManager.Infrastructure.Identity
         {
             var rawKey = configuration["Jwt:Key"]
                 ?? Environment.GetEnvironmentVariable("JWT_SECRET")
-                ?? "ChiTieuNhom-Net9-Default-Jwt-Signing-Key-ChangeInProd-2026!";
+                ?? throw new InvalidOperationException("Configure Jwt:Key or JWT_SECRET.");
 
             // Ensure >= 32 bytes for HS256
             _keyBytes = SHA256.HashData(Encoding.UTF8.GetBytes(rawKey));

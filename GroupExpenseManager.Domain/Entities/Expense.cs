@@ -17,6 +17,13 @@ namespace GroupExpenseManager.Domain.Entities
         public Guid? DeletedByUserId { get; set; }
         public DateTime? DeletedAt { get; set; }
 
+        // Edit audit trail
+        public DateTime? UpdatedAt { get; set; }
+        public Guid? UpdatedByUserId { get; set; }
+        public string? UpdatedByName { get; set; }
+        public int EditCount { get; set; } = 0;
+        public string? LastEditNote { get; set; }
+
         // Foreign keys
         public Guid GroupId { get; set; }
         public Group Group { get; set; } = null!;
@@ -25,5 +32,6 @@ namespace GroupExpenseManager.Domain.Entities
         public User PaidBy { get; set; } = null!;
 
         public ICollection<ExpenseSplit> Splits { get; set; } = new List<ExpenseSplit>();
+        public ICollection<ExpenseEditLog> EditLogs { get; set; } = new List<ExpenseEditLog>();
     }
 }

@@ -6,6 +6,9 @@ const apiUrl = window.buildApiUrl("/api/expenses");
 let currentItems = []; // Store items for the current expense session
 let currentExpenses = []; // Cached expenses for client-side sorting
 let selectedImageFile = null; // Pending image file to upload
+let editingExpenseId = null; // Set when editing an existing expense
+let editingExistingImagePath = null; // Preserved existing image path during edit
+let clearExistingImageFlag = false;
 
 // Default to showing all expenses (date empty)
 // document.getElementById('expenseDate').valueAsDate = new Date();
@@ -14,6 +17,10 @@ let selectedImageFile = null; // Pending image file to upload
 document.addEventListener('DOMContentLoaded', async () => {
     try {
         await window.Auth.requireAuth();
+        if (!window.Auth.isAdmin()) {
+            const createBtn = document.querySelector('button[onclick="openModal()"]');
+            if (createBtn) createBtn.style.display = 'none';
+        }
         loadGroups();
         loadUsersForSelect();
         loadUsersForCheckboxes();
@@ -174,14 +181,15 @@ function updateExpenseStats(expenses) {
 
 function renderExpenses(expenses) {
     const tableBody = document.getElementById('expenseTableBody');
-    updateExpenseStats(expenses);
+    const activeExpenses = Array.isArray(expenses) ? expenses.filter(exp => !exp.isDeleted) : [];
+    updateExpenseStats(activeExpenses);
 
-    if (!expenses || expenses.length === 0) {
+    if (activeExpenses.length === 0) {
         tableBody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 32px;">Không có chi tiêu nào trong ngày này.</td></tr>`;
         return;
     }
 
-    tableBody.innerHTML = expenses.map(exp => {
+    tableBody.innerHTML = activeExpenses.map(exp => {
         const isDeleted = Boolean(exp.isDeleted);
 
         // Tạo chuỗi hiển thị chi tiết chia tiền hoặc lý do xóa nếu bill đã bị xóa
@@ -222,26 +230,51 @@ function renderExpenses(expenses) {
             // Not JSON, use as is
         }
 
+        const editBadgeHtml = (Number(exp.editCount) || 0) > 0
+            ? `<div style="margin-top: 6px;">
+                   <button type="button" class="edited-trail-badge" onclick="openEditHistoryPopup('${escapeHtml(exp.id)}')" title="Nhấn để xem chi tiết vết đã sửa">
+                       <i class="fa-solid fa-pen-clip"></i> Đã sửa ${exp.editCount} lần${exp.updatedByName ? ` · ${escapeHtml(exp.updatedByName)}` : ''}
+                   </button>
+               </div>`
+            : '';
+
         const resolvedImageUrl = exp.imagePath ? window.resolveMediaUrl(exp.imagePath) : '';
         const imageHtml = resolvedImageUrl
             ? `<img src="${escapeHtml(resolvedImageUrl)}" class="expense-thumb" alt="Ảnh chi tiêu" title="Nhấn để phóng to" loading="lazy" decoding="async" onclick="openImageLightbox('${escapeHtml(resolvedImageUrl)}')">`
             : `<span style="color: var(--text-muted); font-size: 0.82rem;">—</span>`;
 
         const currentUser = window.Auth ? window.Auth.getCurrentUser() : null;
-        const canDelete = Boolean(window.Auth && window.Auth.isAdmin())
-            || Boolean(currentUser && exp.createdByUserId && String(exp.createdByUserId).toLowerCase() === String(currentUser.id).toLowerCase());
+        const isAdmin = Boolean(window.Auth && window.Auth.isAdmin());
+        const isOwner = Boolean(currentUser && (
+            (exp.createdByUserId && String(exp.createdByUserId).toLowerCase() === String(currentUser.id).toLowerCase()) ||
+            (exp.paidById && String(exp.paidById).toLowerCase() === String(currentUser.id).toLowerCase())
+        ));
+
+        let actionButtons = [];
+        if (isAdmin || isOwner) {
+            actionButtons.push(`
+                <button type="button" class="btn btn-warning btn-sm" onclick="openEditExpenseModal('${exp.id}')" title="Sửa khoản chi này (lưu vết sửa)">
+                    <i class="fa-solid fa-pen"></i> <span>Sửa</span>
+                </button>
+            `);
+        }
+        if (isAdmin) {
+            actionButtons.push(`
+                <button type="button" class="btn btn-danger btn-sm" onclick="openDeleteModal('${exp.id}')" title="Xóa khoản chi này (Chỉ Admin)">
+                    <i class="fa-solid fa-trash"></i> <span>Xóa</span>
+                </button>
+            `);
+        }
 
         const actionHtml = isDeleted
             ? `<span class="deleted-action-label"><i class="fa-solid fa-ban"></i> Đã xóa</span>`
-            : (canDelete
-                ? `<button type="button" class="btn btn-danger btn-sm" onclick="openDeleteModal('${exp.id}')" title="Xóa khoản chi này">
-                       <i class="fa-solid fa-trash"></i> <span>Xóa</span>
-                   </button>`
+            : (actionButtons.length > 0
+                ? actionButtons.join('')
                 : `<span style="color: var(--text-muted); font-size: 0.78rem;">Chỉ xem</span>`);
 
         return `
             <tr class="${isDeleted ? 'expense-row-deleted' : ''}">
-                <td class="col-title" data-label="Tiêu đề">${titleHtml}</td>
+                <td class="col-title" data-label="Tiêu đề">${titleHtml}${editBadgeHtml}</td>
                 <td class="col-compact" data-label="Thời gian">
                     <div class="expense-time-box">
                         <span class="expense-time-hour"><i class="fa-regular fa-clock"></i> ${timeStr}</span>
@@ -369,13 +402,92 @@ async function confirmDeleteExpense() {
 }
 
 function openModal() {
+    editingExpenseId = null;
+    editingExistingImagePath = null;
+    clearExistingImageFlag = false;
+
+    const titleEl = document.getElementById('expenseModalTitle');
+    const subEl = document.getElementById('expenseModalSubtitle');
+    const saveBtn = document.getElementById('saveExpenseBtn');
+    const reasonGroup = document.getElementById('editReasonGroup');
+    const reasonInput = document.getElementById('expenseEditReason');
+    const paidBySelect = document.getElementById('paidBy');
+
+    if (titleEl) titleEl.textContent = 'Thêm Chi Tiêu Mới';
+    if (subEl) subEl.textContent = 'Nhập người trả, thêm từng món và chọn người chia tiền';
+    if (saveBtn) saveBtn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Lưu Chi Tiêu';
+    if (reasonGroup) reasonGroup.style.display = 'none';
+    if (reasonInput) reasonInput.value = '';
+    if (paidBySelect) {
+        paidBySelect.disabled = false;
+        paidBySelect.value = '';
+    }
+
     document.getElementById('expenseModal').style.display = 'flex';
-    // Reset form
-    document.getElementById('paidBy').value = '';
     currentItems = [];
     clearSelectedImage();
     renderItems();
     hideAddItemForm();
+}
+
+function openEditExpenseModal(id) {
+    const exp = currentExpenses.find(e => String(e.id) === String(id));
+    if (!exp || exp.isDeleted) return;
+
+    editingExpenseId = exp.id;
+    editingExistingImagePath = exp.imagePath || null;
+    clearExistingImageFlag = false;
+
+    const titleEl = document.getElementById('expenseModalTitle');
+    const subEl = document.getElementById('expenseModalSubtitle');
+    const saveBtn = document.getElementById('saveExpenseBtn');
+    const reasonGroup = document.getElementById('editReasonGroup');
+    const reasonInput = document.getElementById('expenseEditReason');
+    const paidBySelect = document.getElementById('paidBy');
+
+    if (titleEl) titleEl.textContent = 'Chỉnh Sửa Khoản Chi';
+    if (subEl) subEl.textContent = 'Mọi thay đổi sẽ tự động lưu lại vết lịch sử chỉnh sửa minh bạch';
+    if (saveBtn) saveBtn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Lưu Chỉnh Sửa';
+    if (reasonGroup) reasonGroup.style.display = 'block';
+    if (reasonInput) reasonInput.value = '';
+
+    if (paidBySelect) {
+        paidBySelect.value = exp.paidById || '';
+        paidBySelect.disabled = !(window.Auth && window.Auth.isAdmin());
+    }
+
+    currentItems = [];
+    try {
+        const parsed = JSON.parse(exp.title);
+        if (Array.isArray(parsed)) {
+            currentItems = parsed.map(it => ({
+                name: it.name || '',
+                price: Number(it.price) || 0,
+                participantIds: Array.isArray(it.participantIds) ? [...it.participantIds] : []
+            }));
+        }
+    } catch {
+        currentItems = [{
+            name: exp.title || 'Khoản chi',
+            price: Number(exp.amount) || 0,
+            participantIds: Array.from(document.querySelectorAll('input[name="itemParticipants"]')).map(cb => cb.value)
+        }];
+    }
+
+    clearSelectedImage(false);
+    if (editingExistingImagePath) {
+        const resolved = window.resolveMediaUrl(editingExistingImagePath);
+        const preview = document.getElementById('imagePreview');
+        const previewContainer = document.getElementById('imagePreviewContainer');
+        const uploadText = document.getElementById('imageUploadText');
+        if (preview) preview.src = resolved;
+        if (previewContainer) previewContainer.style.display = 'flex';
+        if (uploadText) uploadText.textContent = 'Đang dùng ảnh hiện tại (chọn để thay)';
+    }
+
+    renderItems();
+    hideAddItemForm();
+    document.getElementById('expenseModal').style.display = 'flex';
 }
 
 function handleImageSelected(event) {
@@ -386,6 +498,7 @@ function handleImageSelected(event) {
     }
 
     selectedImageFile = file;
+    clearExistingImageFlag = false;
     document.getElementById('imageUploadText').textContent = file.name;
 
     const reader = new FileReader();
@@ -397,8 +510,12 @@ function handleImageSelected(event) {
     reader.readAsDataURL(file);
 }
 
-function clearSelectedImage() {
+function clearSelectedImage(markClearExisting = true) {
     selectedImageFile = null;
+    if (markClearExisting && editingExpenseId) {
+        clearExistingImageFlag = true;
+        editingExistingImagePath = null;
+    }
     const input = document.getElementById('expenseImage');
     const previewContainer = document.getElementById('imagePreviewContainer');
     const preview = document.getElementById('imagePreview');
@@ -609,6 +726,9 @@ function closeImageLightbox() {
 }
 
 function closeModal() {
+    editingExpenseId = null;
+    editingExistingImagePath = null;
+    clearExistingImageFlag = false;
     document.getElementById('expenseModal').style.display = 'none';
 }
 
@@ -630,7 +750,7 @@ async function saveExpense() {
     if (saveBtn) saveBtn.disabled = true;
 
     try {
-        let imagePath = null;
+        let imagePath = editingExpenseId ? editingExistingImagePath : null;
         if (selectedImageFile) {
             const formData = new FormData();
             formData.append('file', selectedImageFile);
@@ -658,34 +778,22 @@ async function saveExpense() {
             imagePath = uploadData.imagePath || null;
         }
 
-        // Lấy giờ hiện tại để lưu cùng ngày
-        const now = new Date();
-        let selectedDate;
-
-        if (date) {
-            selectedDate = new Date(date);
-            selectedDate.setHours(now.getHours(), now.getMinutes(), now.getSeconds());
-        } else {
-            selectedDate = new Date(); // Fallback to now if no date selected
-        }
-
-        // Lấy chuỗi thời gian theo giờ địa phương (không có chữ Z ở cuối)
-        const tzoffset = selectedDate.getTimezoneOffset() * 60000;
-        const localDateStr = (new Date(selectedDate - tzoffset)).toISOString().slice(0, -1);
-
         // Tính toán tổng tiền và chia tiền
         let totalAmount = 0;
         const userSplits = {};
 
         currentItems.forEach(item => {
             totalAmount += item.price;
-            const share = item.price / item.participantIds.length;
-            item.participantIds.forEach(userId => {
-                if (!userSplits[userId]) {
-                    userSplits[userId] = 0;
-                }
-                userSplits[userId] += share;
-            });
+            const participantIds = Array.isArray(item.participantIds) ? item.participantIds : [];
+            if (participantIds.length > 0) {
+                const share = item.price / participantIds.length;
+                participantIds.forEach(userId => {
+                    if (!userSplits[userId]) {
+                        userSplits[userId] = 0;
+                    }
+                    userSplits[userId] += share;
+                });
+            }
         });
 
         const splitsList = Object.keys(userSplits).map(userId => ({
@@ -693,29 +801,68 @@ async function saveExpense() {
             owedAmount: userSplits[userId]
         }));
 
-        const dto = {
-            title: JSON.stringify(currentItems),
-            amount: totalAmount,
-            date: localDateStr,
-            groupId: currentGroupId,
-            paidById: paidById,
-            imagePath: imagePath,
-            splits: splitsList
-        };
+        if (splitsList.length === 0) {
+            alert('Mỗi món đồ cần chọn ít nhất 1 người tham gia để chia tiền!');
+            return;
+        }
 
-        const response = await fetch(apiUrl, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(dto)
-        });
+        let response;
+        if (editingExpenseId) {
+            const editReason = document.getElementById('expenseEditReason')?.value.trim() || null;
+            const updateDto = {
+                title: JSON.stringify(currentItems),
+                amount: totalAmount,
+                paidById: paidById,
+                imagePath: imagePath,
+                clearImage: clearExistingImageFlag && !selectedImageFile,
+                editReason: editReason,
+                splits: splitsList
+            };
+
+            response = await fetch(`${apiUrl}/${editingExpenseId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(updateDto)
+            });
+        } else {
+            const now = new Date();
+            let selectedDate;
+            if (date) {
+                selectedDate = new Date(date);
+                selectedDate.setHours(now.getHours(), now.getMinutes(), now.getSeconds());
+            } else {
+                selectedDate = new Date();
+            }
+            const tzoffset = selectedDate.getTimezoneOffset() * 60000;
+            const localDateStr = (new Date(selectedDate - tzoffset)).toISOString().slice(0, -1);
+
+            const createDto = {
+                title: JSON.stringify(currentItems),
+                amount: totalAmount,
+                date: localDateStr,
+                groupId: currentGroupId,
+                paidById: paidById,
+                imagePath: imagePath,
+                splits: splitsList
+            };
+
+            response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(createDto)
+            });
+        }
 
         if (response.ok) {
+            const wasEdit = Boolean(editingExpenseId);
             closeModal();
             loadExpenses();
+            if (window.Auth && window.Auth.showToast) {
+                window.Auth.showToast(wasEdit ? 'Đã lưu chỉnh sửa và ghi nhận vết sửa.' : 'Đã thêm chi tiêu mới.', 'success');
+            }
         } else {
-            alert('Lưu thất bại!');
+            const err = await response.json().catch(() => ({}));
+            alert(err.message || 'Lưu thất bại!');
         }
     } catch (error) {
         console.error('Error saving expense:', error);
@@ -904,3 +1051,57 @@ document.addEventListener('keydown', (e) => {
         }
     }
 });
+
+
+async function openEditHistoryPopup(expenseId) {
+    const modal = document.getElementById('expenseEditLogModal');
+    const listEl = document.getElementById('editLogPopupList');
+    const subEl = document.getElementById('editLogPopupSubtitle');
+    if (!modal || !listEl) return;
+
+    const exp = currentExpenses.find(e => String(e.id) === String(expenseId));
+    if (subEl) {
+        subEl.textContent = exp ? `Khoản chi hiện tại: ${exp.paidByName} · ${formatMoney(exp.amount)}` : '';
+    }
+    listEl.innerHTML = `<div style="text-align: center; padding: 20px; color: var(--text-muted);">Đang tải vết chỉnh sửa...</div>`;
+    modal.style.display = 'flex';
+
+    try {
+        const res = await fetch(`${apiUrl}/${encodeURIComponent(expenseId)}/edit-logs`, { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const logs = await res.json();
+
+        if (!logs || logs.length === 0) {
+            listEl.innerHTML = `<div style="text-align: center; padding: 20px; color: var(--text-muted);">Chưa có lịch sử chỉnh sửa nào.</div>`;
+            return;
+        }
+
+        listEl.innerHTML = logs.map((log, idx) => {
+            const dt = new Date(log.editedAt);
+            const timeText = !isNaN(dt.getTime())
+                ? `${dt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} • ${dt.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })}`
+                : '';
+            return `
+                <div class="edit-log-card">
+                    <div class="edit-log-card-header">
+                        <span class="chip chip-payer"><i class="fa-solid fa-user-pen"></i> ${escapeHtml(log.editedByName)} (@${escapeHtml(log.editedByUsername)})</span>
+                        <span class="edit-log-time">${timeText} · Lần #${logs.length - idx}</span>
+                    </div>
+                    ${log.editReason ? `<div class="edit-log-reason"><strong>Lý do:</strong> ${escapeHtml(log.editReason)}</div>` : ''}
+                    <div class="edit-log-diff-box">
+                        <div class="edit-log-old"><span>Trước:</span> ${escapeHtml(log.previousSummary)}</div>
+                        <div class="edit-log-new"><span>Sau:</span> ${escapeHtml(log.newSummary)}</div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    } catch (err) {
+        console.error(err);
+        listEl.innerHTML = `<div style="text-align: center; padding: 20px; color: #dc2626;">Không thể tải lịch sử chỉnh sửa.</div>`;
+    }
+}
+
+function closeEditHistoryPopup() {
+    const modal = document.getElementById('expenseEditLogModal');
+    if (modal) modal.style.display = 'none';
+}

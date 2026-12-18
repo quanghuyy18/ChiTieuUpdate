@@ -17,7 +17,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="./css/style.css?v=20">
+    <link rel="stylesheet" href="./css/style.css?v=23">
 </head>
 
 <body style="opacity: 0; transition: opacity 0.15s ease;">
@@ -40,6 +40,7 @@
                     Tiền</a>
                 <a href="./groups.html" class="nav-tab"><i class="fa-solid fa-layer-group"></i> Quỹ Nhóm</a>
                 <a href="./users.html" class="nav-tab"><i class="fa-solid fa-users"></i> Người Dùng</a>
+                <a href="./history.html" class="nav-tab"><i class="fa-solid fa-clock-rotate-left"></i> Lịch Sử</a>
             </nav>
         </div>
     </header>
@@ -189,7 +190,10 @@
     <div class="modal" id="settleConfirmModal" onclick="closeSettleConfirmModal()">
         <div class="modal-content settle-confirm-modal" onclick="event.stopPropagation()">
             <div class="modal-header">
-                <h2>Xác nhận Thanh toán &amp; Lưu trữ</h2>
+                <div>
+                    <h2 id="confirmModalHeading">Xác nhận Thanh toán &amp; Lưu trữ</h2>
+                    <p id="confirmScopeSubtitle" class="settlement-card-subtitle" style="margin: 4px 0 0;"></p>
+                </div>
                 <button type="button" class="modal-close" onclick="closeSettleConfirmModal()" aria-label="Đóng">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
@@ -206,23 +210,28 @@
                         <strong id="confirmTxCount">0 giao dịch</strong>
                     </div>
                     <div class="settle-summary-row settle-summary-row-total">
-                        <span class="settle-summary-label">Tổng tiền quyết toán</span>
+                        <span class="settle-summary-label">Tổng tiền thanh toán</span>
                         <strong id="confirmTotalAmount">0 ₫</strong>
                     </div>
                 </div>
 
-                <div class="settle-tx-heading">Danh sách giao dịch cần tất toán</div>
+                <div class="settle-tx-heading">Chi tiết các cặp thanh toán</div>
                 <div class="settle-tx-list" id="confirmTxList"></div>
+
+                <div class="form-group" style="margin-top: 14px; margin-bottom: 10px;">
+                    <label for="settleNoteInput">Ghi chú thanh toán (tùy chọn)</label>
+                    <input type="text" id="settleNoteInput" maxlength="500" placeholder="Ví dụ: Đã chuyển khoản VCB ngày 18/12...">
+                </div>
 
                 <p class="settle-warning-note">
                     <i class="fa-solid fa-circle-info"></i>
-                    Sau khi xác nhận, toàn bộ chi tiêu hiện tại của nhóm sẽ được đưa vào lưu trữ và công nợ sẽ trở về 0 ₫.
+                    Sau khi xác nhận, giao dịch sẽ được lưu vào bảng <strong>Settlement</strong> (xem lại trong tab <strong>Lịch Sử</strong>) và công nợ tương ứng về 0 ₫. Dữ liệu chi tiêu gốc được giữ nguyên.
                 </p>
             </div>
 
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" onclick="closeSettleConfirmModal()">Hủy bỏ</button>
-                <button type="button" id="confirmSettleBtn" class="btn btn-settle-cta" onclick="confirmSettleAll()">
+                <button type="button" id="confirmSettleBtn" class="btn btn-settle-cta" onclick="confirmPendingSettlement()">
                     <i class="fa-solid fa-check-double"></i> Xác nhận Thanh toán &amp; Lưu trữ
                 </button>
             </div>
@@ -230,8 +239,8 @@
     </div>
 
     <script src="./js/config.js?v=3"></script>
-    <script src="./js/auth.js?v=1"></script>
-    <script src="./js/settlements.js?v=7"></script>
+    <script src="./js/auth.js?v=2"></script>
+    <script src="./js/settlements.js?v=10"></script>
     <script src="./js/pwa.js?v=2" defer></script>
 </body>
 

@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Lịch Sử Thanh Toán & Khoản Chi Đã Xóa - ChiTiêu Nhóm</title>
+    <meta name="theme-color" content="#7c3aed">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="ChiTiêu Nhóm">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="./css/style.css?v=23">
+</head>
+
+<body style="opacity: 0; transition: opacity 0.15s ease;">
+
+    <header class="app-header">
+        <div class="header-inner">
+            <a href="./" class="brand-link">
+                <div class="brand-mark">
+                    <i class="fa-solid fa-wallet"></i>
+                </div>
+                <div>
+                    <div class="brand-name">ChiTiêu Nhóm</div>
+                    <div class="brand-tag">Quản lý chi tiêu minh bạch</div>
+                </div>
+            </a>
+
+            <nav class="nav-tabs" aria-label="Điều hướng chính">
+                <a href="./" class="nav-tab"><i class="fa-solid fa-receipt"></i> Chi Tiêu</a>
+                <a href="./settlements.html" class="nav-tab"><i class="fa-solid fa-scale-balanced"></i> Thành Tiền</a>
+                <a href="./groups.html" class="nav-tab"><i class="fa-solid fa-layer-group"></i> Quỹ Nhóm</a>
+                <a href="./users.html" class="nav-tab"><i class="fa-solid fa-users"></i> Người Dùng</a>
+                <a href="./history.html" class="nav-tab active"><i class="fa-solid fa-clock-rotate-left"></i> Lịch Sử</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="page-container">
+        <section class="page-hero-card" aria-label="Tiêu đề trang lịch sử">
+            <span class="hero-badge"><i class="fa-solid fa-eye"></i> Chỉ xem (Read-Only)</span>
+            <h1 class="page-title">Lịch Sử Lưu Trữ Minh Bạch</h1>
+            <p class="page-subtitle">Tra cứu toàn bộ giao dịch thanh toán chốt sổ công nợ và các khoản chi đã bị xóa — chế độ chỉ đọc, bảo toàn nguyên vẹn dữ liệu gốc</p>
+        </section>
+
+        <!-- Sub-tabs inside History -->
+        <div class="admin-subtabs" role="tablist" aria-label="Chọn loại lịch sử">
+            <button type="button" class="admin-subtab active" data-history-tab="settlements" onclick="switchHistoryTab('settlements', this)">
+                <i class="fa-solid fa-scale-balanced"></i> Lịch Sử Thanh Toán &amp; Lưu Trữ
+            </button>
+            <button type="button" class="admin-subtab" data-history-tab="expenses" onclick="switchHistoryTab('expenses', this)">
+                <i class="fa-solid fa-trash-can"></i> Danh Sách Đồ Đã Xóa
+            </button>
+            <button type="button" class="admin-subtab" data-history-tab="edits" onclick="switchHistoryTab('edits', this)">
+                <i class="fa-solid fa-pen-clip"></i> Vết Chỉnh Sửa Bill
+            </button>
+        </div>
+
+        <section class="stats-grid" aria-label="Tổng quan lịch sử">
+            <div class="stat-card">
+                <div class="stat-icon stat-icon-purple">
+                    <i class="fa-solid fa-list-check"></i>
+                </div>
+                <div>
+                    <div class="stat-label" id="historyStatCountLabel">Tổng giao dịch thanh toán</div>
+                    <div class="stat-value" id="historyStatCount">0 bản ghi</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon stat-icon-green">
+                    <i class="fa-solid fa-coins"></i>
+                </div>
+                <div>
+                    <div class="stat-label" id="historyStatTotalLabel">Tổng tiền đã thanh toán</div>
+                    <div class="stat-value" id="historyStatTotal">0 ₫</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon stat-icon-blue">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                </div>
+                <div>
+                    <div class="stat-label">Bản ghi gần nhất</div>
+                    <div class="stat-value" id="historyStatLatest" style="font-size: 1.02rem;">—</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="toolbar-card history-toolbar" aria-label="Tìm kiếm và lọc lịch sử theo thời gian">
+            <div class="history-filters-grid">
+                <div class="search-box">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="historySearchInput" placeholder="Tìm người trả, người nhận, ghi chú, tên đồ, lý do..." oninput="handleHistorySearchInput()">
+                </div>
+
+                <select id="historyGroupSelect" onchange="reloadActiveHistory()" aria-label="Lọc theo nhóm">
+                    <option value="">Tất cả nhóm</option>
+                </select>
+
+                <div class="history-date-range">
+                    <label for="historyFromDate" class="history-date-label">Từ:</label>
+                    <input type="date" id="historyFromDate" onchange="onHistoryDateChange()" aria-label="Từ ngày">
+                    <label for="historyToDate" class="history-date-label">Đến:</label>
+                    <input type="date" id="historyToDate" onchange="onHistoryDateChange()" aria-label="Đến ngày">
+                </div>
+
+                <div class="history-preset-pills">
+                    <button type="button" class="history-preset-btn active" data-preset="all" onclick="applyHistoryDatePreset('all', this)">Tất cả</button>
+                    <button type="button" class="history-preset-btn" data-preset="today" onclick="applyHistoryDatePreset('today', this)">Hôm nay</button>
+                    <button type="button" class="history-preset-btn" data-preset="7days" onclick="applyHistoryDatePreset('7days', this)">7 ngày</button>
+                    <button type="button" class="history-preset-btn" data-preset="month" onclick="applyHistoryDatePreset('month', this)">Tháng này</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="resetHistoryFilters()" title="Đặt lại bộ lọc">
+                        <i class="fa-solid fa-rotate-left"></i> Đặt lại
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <div class="history-readonly-banner">
+            <i class="fa-solid fa-lock"></i>
+            <span>Lịch sử lưu trữ ở chế độ <strong>chỉ xem</strong>. Mọi thành viên (bao gồm Admin và User) không thể chỉnh sửa, xóa hoặc thêm mới tại đây.</span>
+        </div>
+
+        <!-- Tab 1: Archived Settlements -->
+        <section id="settlementHistorySection" class="surface-card">
+            <div class="card-header" style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                <h2 class="card-title">
+                    <i class="fa-solid fa-scale-balanced"></i> Lịch Sử Thanh Toán &amp; Lưu Trữ Công Nợ
+                </h2>
+                <span class="badge-count" id="settlementHistoryBadge">0 giao dịch</span>
+            </div>
+
+            <div class="table-container">
+                <table class="expense-table history-table">
+                    <thead>
+                        <tr>
+                            <th>Giao dịch thanh toán</th>
+                            <th>Nhóm</th>
+                            <th>Số tiền đã trả</th>
+                            <th>Thời gian chốt sổ</th>
+                            <th>Người thực hiện</th>
+                            <th>Ghi chú</th>
+                        </tr>
+                    </thead>
+                    <tbody id="settlementHistoryBody">
+                        <tr>
+                            <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 32px;">Đang tải lịch sử thanh toán...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Tab 2: Deleted Expenses -->
+        <section id="deletedExpensesSection" class="surface-card" style="display: none;">
+            <div class="card-header" style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                <h2 class="card-title">
+                    <i class="fa-solid fa-clock-rotate-left"></i> Danh Sách Đồ Đã Xóa
+                </h2>
+                <span class="badge-count" id="historyResultBadge">0 mục</span>
+            </div>
+
+            <div class="table-container">
+                <table class="expense-table history-table">
+                    <thead>
+                        <tr>
+                            <th>Danh sách đồ</th>
+                            <th>Nhóm</th>
+                            <th>Thời gian chi &amp; xóa</th>
+                            <th>Hình ảnh</th>
+                            <th>Người trả &amp; Số tiền</th>
+                            <th>Chi tiết chia ban đầu</th>
+                            <th>Người xóa &amp; Lý do xóa</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyTableBody">
+                        <tr>
+                            <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 32px;">Đang tải lịch sử...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Tab 3: Expense Edit Audit Trail -->
+        <section id="editLogsSection" class="surface-card" style="display: none;">
+            <div class="card-header" style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                <h2 class="card-title">
+                    <i class="fa-solid fa-pen-clip"></i> Vết Chỉnh Sửa Chi Tiêu (Chỉ Xem)
+                </h2>
+                <span class="badge-count" id="editLogsBadge">0 lượt sửa</span>
+            </div>
+
+            <div class="table-container">
+                <table class="expense-table history-table">
+                    <thead>
+                        <tr>
+                            <th>Thời gian sửa</th>
+                            <th>Nhóm</th>
+                            <th>Người sửa</th>
+                            <th>Lý do sửa</th>
+                            <th>Nội dung trước khi sửa</th>
+                            <th>Nội dung sau khi sửa</th>
+                        </tr>
+                    </thead>
+                    <tbody id="editLogsBody">
+                        <tr>
+                            <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 32px;">Đang tải vết chỉnh sửa...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- Read-only Items Popup Modal -->
+    <div id="historyItemsModal" class="modal" style="display: none;" role="dialog" aria-modal="true" onclick="if (event.target === this) closeHistoryItemsModal()">
+        <div class="modal-content expense-items-modal">
+            <div class="modal-header">
+                <div>
+                    <h3><i class="fa-solid fa-list-ul"></i> Danh sách đồ đã xóa</h3>
+                    <div id="historyItemsSubtitle" class="items-popup-subtitle"></div>
+                </div>
+            </div>
+            <div class="modal-body">
+                <ul id="historyItemsList" class="items-popup-list"></ul>
+                <div class="items-popup-footer">
+                    <span>Tổng cộng</span>
+                    <strong id="historyItemsTotal">0 ₫</strong>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" onclick="closeHistoryItemsModal()">Đóng</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Read-only Lightbox Image Modal -->
+    <div id="historyImageModal" class="lightbox-modal" style="display: none;" role="dialog" aria-modal="true" onclick="if (event.target === this) closeHistoryImageModal()">
+        <div class="lightbox-content" style="max-width: 760px; padding: 16px; background: #fff; border-radius: 16px;">
+            <img id="historyLightboxImg" src="" alt="Ảnh khoản chi đã xóa" style="max-width: 100%; max-height: 75vh; border-radius: 12px; display: block; margin: 0 auto;">
+            <div style="text-align: right; margin-top: 12px;">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="closeHistoryImageModal()">Đóng</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="./js/config.js?v=3"></script>
+    <script src="./js/auth.js?v=2"></script>
+    <script src="./js/history.js?v=3"></script>
+    <script src="./js/pwa.js?v=2" defer></script>
+</body>
+
+</html>

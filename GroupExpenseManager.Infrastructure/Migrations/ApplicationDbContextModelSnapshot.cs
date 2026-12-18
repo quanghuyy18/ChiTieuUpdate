@@ -90,6 +90,9 @@ namespace GroupExpenseManager.Infrastructure.Migrations
                     b.Property<Guid?>("DeletedByUserId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("EditCount")
+                        .HasColumnType("int");
+
                     b.Property<Guid>("GroupId")
                         .HasColumnType("uniqueidentifier");
 
@@ -103,12 +106,26 @@ namespace GroupExpenseManager.Infrastructure.Migrations
                     b.Property<bool>("IsSettled")
                         .HasColumnType("bit");
 
+                    b.Property<string>("LastEditNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<Guid>("PaidById")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedByName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
 
@@ -117,6 +134,52 @@ namespace GroupExpenseManager.Infrastructure.Migrations
                     b.HasIndex("PaidById");
 
                     b.ToTable("Expenses");
+                });
+
+            modelBuilder.Entity("GroupExpenseManager.Domain.Entities.ExpenseEditLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("EditReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("EditedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EditedByName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<Guid?>("EditedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("EditedByUsername")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("ExpenseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("NewSummary")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("PreviousSummary")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpenseId", "EditedAt");
+
+                    b.ToTable("ExpenseEditLogs");
                 });
 
             modelBuilder.Entity("GroupExpenseManager.Domain.Entities.ExpenseSplit", b =>
@@ -266,6 +329,50 @@ namespace GroupExpenseManager.Infrastructure.Migrations
                     b.ToTable("PasswordResetRequests");
                 });
 
+            modelBuilder.Entity("GroupExpenseManager.Domain.Entities.Settlement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("FromUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("SettledAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("ToUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FromUserId");
+
+                    b.HasIndex("ToUserId");
+
+                    b.HasIndex("GroupId", "SettledAt");
+
+                    b.ToTable("Settlements");
+                });
+
             modelBuilder.Entity("GroupExpenseManager.Domain.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -365,6 +472,17 @@ namespace GroupExpenseManager.Infrastructure.Migrations
                     b.Navigation("PaidBy");
                 });
 
+            modelBuilder.Entity("GroupExpenseManager.Domain.Entities.ExpenseEditLog", b =>
+                {
+                    b.HasOne("GroupExpenseManager.Domain.Entities.Expense", "Expense")
+                        .WithMany("EditLogs")
+                        .HasForeignKey("ExpenseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Expense");
+                });
+
             modelBuilder.Entity("GroupExpenseManager.Domain.Entities.ExpenseSplit", b =>
                 {
                     b.HasOne("GroupExpenseManager.Domain.Entities.Expense", "Expense")
@@ -405,6 +523,33 @@ namespace GroupExpenseManager.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("GroupExpenseManager.Domain.Entities.Settlement", b =>
+                {
+                    b.HasOne("GroupExpenseManager.Domain.Entities.User", "FromUser")
+                        .WithMany()
+                        .HasForeignKey("FromUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GroupExpenseManager.Domain.Entities.Group", "Group")
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GroupExpenseManager.Domain.Entities.User", "ToUser")
+                        .WithMany()
+                        .HasForeignKey("ToUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("FromUser");
+
+                    b.Navigation("Group");
+
+                    b.Navigation("ToUser");
+                });
+
             modelBuilder.Entity("GroupUser", b =>
                 {
                     b.HasOne("GroupExpenseManager.Domain.Entities.Group", null)
@@ -422,6 +567,8 @@ namespace GroupExpenseManager.Infrastructure.Migrations
 
             modelBuilder.Entity("GroupExpenseManager.Domain.Entities.Expense", b =>
                 {
+                    b.Navigation("EditLogs");
+
                     b.Navigation("Splits");
                 });
 

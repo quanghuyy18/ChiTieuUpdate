@@ -1,4 +1,4 @@
-// settlements.js
+// settlements.js - Net debt computation, per-member & per-pair settlement recording
 
 const vndFormatter = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
 
@@ -6,6 +6,8 @@ let currentSettlements = [];
 let currentMembers = [];
 let currentMemberFilter = 'all';
 let currentGroupName = '';
+let activeDetailMemberName = '';
+let pendingSettlementPayload = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
     try {
@@ -18,8 +20,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         document.addEventListener('keydown', (e) => {
             if (e.key !== 'Escape') return;
-            closeMemberDetailModal();
             closeSettleConfirmModal();
+            closeMemberDetailModal();
         });
     } catch { }
 });
@@ -70,7 +72,7 @@ function loadSettlements() {
         if (listContainer) {
             listContainer.innerHTML = `<div class="settlement-empty-state">Vui lòng chọn nhóm để xem quyết toán.</div>`;
         }
-        return;
+        return Promise.resolve();
     }
 
     if (subtitleEl) {
@@ -81,12 +83,12 @@ function loadSettlements() {
         listContainer.innerHTML = `<div class="settlement-empty-state">Đang tính toán công nợ...</div>`;
     }
 
-    Promise.all([
-        fetch(window.buildApiUrl(`/api/expenses/settlements?groupId=${encodeURIComponent(groupId)}`)).then(res => {
+    return Promise.all([
+        fetch(window.buildApiUrl(`/api/settlements?groupId=${encodeURIComponent(groupId)}`), { cache: 'no-store' }).then(res => {
             if (!res.ok) throw new Error('Failed to load settlements');
             return res.json();
         }),
-        fetch(window.buildApiUrl('/api/users/directory'))
+        fetch(window.buildApiUrl('/api/users/directory'), { cache: 'no-store' })
             .then(res => (res.ok ? res.json() : []))
             .catch(() => [])
     ])
@@ -96,6 +98,12 @@ function loadSettlements() {
             updateSettlementStats(currentSettlements, currentMembers);
             updateFilterCounts(currentMembers);
             renderMemberCards();
+
+            // Refresh open member detail modal if still visible
+            const detailModal = document.getElementById('memberDetailModal');
+            if (detailModal && detailModal.style.display === 'flex' && activeDetailMemberName) {
+                openMemberDetail(encodeURIComponent(activeDetailMemberName));
+            }
         })
         .catch(error => {
             console.error('Error fetching settlements:', error);
@@ -112,40 +120,42 @@ function loadSettlements() {
 function buildMemberSummaries(settlements, users) {
     const memberMap = new Map();
 
-    const ensureMember = (rawName, phoneNumber = null) => {
+    const ensureMember = (rawName, userId = null) => {
         const name = (rawName || '').trim();
         if (!name) return null;
         const key = name.toLowerCase();
         if (!memberMap.has(key)) {
             memberMap.set(key, {
+                id: userId || '',
                 name,
-                phoneNumber: phoneNumber || null,
                 owes: [],
                 receives: [],
                 totalOwes: 0,
                 totalReceives: 0
             });
-        } else if (phoneNumber && !memberMap.get(key).phoneNumber) {
-            memberMap.get(key).phoneNumber = phoneNumber;
+        } else if (userId && !memberMap.get(key).id) {
+            memberMap.get(key).id = userId;
         }
         return memberMap.get(key);
     };
 
-    users.forEach(u => ensureMember(u.name, u.phoneNumber));
+    users.forEach(u => ensureMember(u.name, u.id));
 
     settlements.forEach(s => {
         const amount = Number(s.amount) || 0;
-        const fromMember = ensureMember(s.fromUserName);
-        const toMember = ensureMember(s.toUserName);
+        const fromMember = ensureMember(s.fromUserName, s.fromUserId);
+        const toMember = ensureMember(s.toUserName, s.toUserId);
 
         if (fromMember && toMember && amount > 0) {
             fromMember.owes.push({
+                userId: s.toUserId || toMember.id,
                 userName: toMember.name,
                 amount
             });
             fromMember.totalOwes += amount;
 
             toMember.receives.push({
+                userId: s.fromUserId || fromMember.id,
                 userName: fromMember.name,
                 amount
             });
@@ -301,6 +311,7 @@ function renderMemberCards() {
         const encodedName = encodeURIComponent(member.name);
         const owesClass = member.totalOwes > 0 ? 'metric-value-owes' : 'metric-value-zero';
         const receivesClass = member.totalReceives > 0 ? 'metric-value-receives' : 'metric-value-zero';
+        const hasDebt = member.totalOwes > 0.01 || member.totalReceives > 0.01;
 
         return `
                     <article class="member-settlement-card">
@@ -334,9 +345,17 @@ function renderMemberCards() {
                             </div>
                         </div>
 
-                        <div class="member-card-hint">
-                            <span>Nhấn vào ảnh đại diện hoặc tên để xem chi tiết</span>
-                            <i class="fa-solid fa-chevron-right"></i>
+                        <div class="member-card-actions">
+                            <button type="button" class="btn btn-secondary btn-sm"
+                                onclick="openMemberDetail('${encodedName}')">
+                                <i class="fa-regular fa-eye"></i> Chi tiết
+                            </button>
+                            <button type="button" class="btn btn-settle-cta btn-sm member-settle-btn"
+                                onclick="openMemberSettleModal('${encodedName}')"
+                                ${hasDebt ? '' : 'disabled'}
+                                title="${hasDebt ? 'Thanh toán & lưu trữ toàn bộ công nợ của thành viên này' : 'Đã cân bằng 0 đ'}">
+                                <i class="fa-solid fa-check-double"></i> ${hasDebt ? 'Thanh toán & Lưu trữ' : 'Đã cân bằng'}
+                            </button>
                         </div>
                     </article>
                 `;
@@ -351,6 +370,7 @@ function openMemberDetail(encodedName) {
     const modal = document.getElementById('memberDetailModal');
     if (!member || !modal) return;
 
+    activeDetailMemberName = member.name;
     const status = getMemberStatus(member);
     const avatarEl = document.getElementById('detailAvatar');
     const nameEl = document.getElementById('detailMemberName');
@@ -380,7 +400,13 @@ function openMemberDetail(encodedName) {
                             <div class="detail-person-role">${escapeHtml(member.name)} cần trả ${escapeHtml(item.userName)}</div>
                         </div>
                     </div>
-                    <span class="detail-item-amount is-owes">${formatMoney(item.amount)}</span>
+                    <div class="detail-item-right">
+                        <span class="detail-item-amount is-owes">${formatMoney(item.amount)}</span>
+                        <button type="button" class="btn btn-primary btn-xs pair-settle-btn"
+                            onclick="openPairSettleModal('${escapeHtml(member.id)}', '${encodeURIComponent(member.name)}', '${escapeHtml(item.userId)}', '${encodeURIComponent(item.userName)}', ${Number(item.amount)})">
+                            <i class="fa-solid fa-check"></i> Thanh toán
+                        </button>
+                    </div>
                 </div>
             `).join('')
             : `<div class="detail-empty-row">Không có khoản nợ nào.</div>`;
@@ -397,7 +423,13 @@ function openMemberDetail(encodedName) {
                             <div class="detail-person-role">${escapeHtml(item.userName)} cần trả ${escapeHtml(member.name)}</div>
                         </div>
                     </div>
-                    <span class="detail-item-amount is-receives">${formatMoney(item.amount)}</span>
+                    <div class="detail-item-right">
+                        <span class="detail-item-amount is-receives">${formatMoney(item.amount)}</span>
+                        <button type="button" class="btn btn-primary btn-xs pair-settle-btn"
+                            onclick="openPairSettleModal('${escapeHtml(item.userId)}', '${encodeURIComponent(item.userName)}', '${escapeHtml(member.id)}', '${encodeURIComponent(member.name)}', ${Number(item.amount)})">
+                            <i class="fa-solid fa-check"></i> Thanh toán
+                        </button>
+                    </div>
                 </div>
             `).join('')
             : `<div class="detail-empty-row">Chưa có ai nợ thành viên này.</div>`;
@@ -409,6 +441,59 @@ function openMemberDetail(encodedName) {
 function closeMemberDetailModal() {
     const modal = document.getElementById('memberDetailModal');
     if (modal) modal.style.display = 'none';
+    activeDetailMemberName = '';
+}
+
+function openPairSettleModal(fromUserId, encodedFromName, toUserId, encodedToName, amount) {
+    const groupId = document.getElementById('groupSelect').value;
+    if (!groupId || !fromUserId || !toUserId) return;
+
+    const fromUserName = decodeURIComponent(encodedFromName || '');
+    const toUserName = decodeURIComponent(encodedToName || '');
+
+    openConfirmModalWithPairs(
+        `Thanh toán riêng cặp ${fromUserName} → ${toUserName}`,
+        [{
+            fromUserId,
+            fromUserName,
+            toUserId,
+            toUserName,
+            amount: Number(amount) || 0
+        }]
+    );
+}
+
+function openMemberSettleModal(encodedName) {
+    const memberName = decodeURIComponent(encodedName || '');
+    const member = currentMembers.find(m => m.name === memberName);
+    if (!member) return;
+
+    const pairs = [];
+    member.owes.forEach(item => {
+        pairs.push({
+            fromUserId: member.id,
+            fromUserName: member.name,
+            toUserId: item.userId,
+            toUserName: item.userName,
+            amount: Number(item.amount) || 0
+        });
+    });
+    member.receives.forEach(item => {
+        pairs.push({
+            fromUserId: item.userId,
+            fromUserName: item.userName,
+            toUserId: member.id,
+            toUserName: member.name,
+            amount: Number(item.amount) || 0
+        });
+    });
+
+    if (pairs.length === 0) {
+        showNotice(`${member.name} đã cân bằng công nợ (0 ₫).`, 'success');
+        return;
+    }
+
+    openConfirmModalWithPairs(`Thanh toán công nợ cho ${member.name}`, pairs);
 }
 
 function openSettleConfirmModal() {
@@ -418,32 +503,58 @@ function openSettleConfirmModal() {
         return;
     }
 
-    const modal = document.getElementById('settleConfirmModal');
-    if (!modal) return;
+    if (currentSettlements.length === 0) {
+        showNotice('Toàn bộ thành viên trong nhóm đã cân bằng công nợ (0 ₫).', 'success');
+        return;
+    }
 
-    const total = currentSettlements.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+    openConfirmModalWithPairs(
+        `Thanh toán toàn bộ công nợ trong ${currentGroupName || 'nhóm'}`,
+        currentSettlements.map(s => ({
+            fromUserId: s.fromUserId,
+            fromUserName: s.fromUserName,
+            toUserId: s.toUserId,
+            toUserName: s.toUserName,
+            amount: Number(s.amount) || 0
+        }))
+    );
+}
+
+function openConfirmModalWithPairs(scopeTitle, pairs) {
+    const groupId = document.getElementById('groupSelect').value;
+    const modal = document.getElementById('settleConfirmModal');
+    if (!modal || !groupId) return;
+
+    pendingSettlementPayload = {
+        groupId,
+        pairs
+    };
+
+    const total = pairs.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+    const scopeEl = document.getElementById('confirmScopeSubtitle');
     const groupNameEl = document.getElementById('confirmGroupName');
     const txCountEl = document.getElementById('confirmTxCount');
     const totalEl = document.getElementById('confirmTotalAmount');
     const listEl = document.getElementById('confirmTxList');
+    const noteInput = document.getElementById('settleNoteInput');
 
+    if (scopeEl) scopeEl.textContent = scopeTitle || '';
     if (groupNameEl) groupNameEl.textContent = currentGroupName || 'Nhóm đã chọn';
-    if (txCountEl) txCountEl.textContent = `${currentSettlements.length} giao dịch`;
+    if (txCountEl) txCountEl.textContent = `${pairs.length} giao dịch`;
     if (totalEl) totalEl.textContent = formatMoney(total);
+    if (noteInput) noteInput.value = '';
 
     if (listEl) {
-        listEl.innerHTML = currentSettlements.length > 0
-            ? currentSettlements.map(s => `
-                <div class="settlement-item settlement-item-compact">
-                    <div class="user-names">
-                        <span class="debtor">${escapeHtml(s.fromUserName)}</span>
-                        <i class="fa-solid fa-arrow-right" style="color: var(--text-muted); font-size: 0.8rem;"></i>
-                        <span class="creditor">${escapeHtml(s.toUserName)}</span>
-                    </div>
-                    <div class="settlement-amount">${formatMoney(s.amount)}</div>
+        listEl.innerHTML = pairs.map(s => `
+            <div class="settlement-item settlement-item-compact">
+                <div class="user-names">
+                    <span class="debtor">${escapeHtml(s.fromUserName)}</span>
+                    <i class="fa-solid fa-arrow-right" style="color: var(--text-muted); font-size: 0.8rem;"></i>
+                    <span class="creditor">${escapeHtml(s.toUserName)}</span>
                 </div>
-            `).join('')
-            : `<div class="detail-empty-row">Hiện không còn giao dịch công nợ phát sinh. Xác nhận để lưu trữ các chi tiêu hiện tại của nhóm.</div>`;
+                <div class="settlement-amount">${formatMoney(s.amount)}</div>
+            </div>
+        `).join('');
     }
 
     modal.style.display = 'flex';
@@ -452,41 +563,60 @@ function openSettleConfirmModal() {
 function closeSettleConfirmModal() {
     const modal = document.getElementById('settleConfirmModal');
     if (modal) modal.style.display = 'none';
+    pendingSettlementPayload = null;
 }
 
-function confirmSettleAll() {
-    const groupId = document.getElementById('groupSelect').value;
-    if (!groupId) return;
+async function confirmPendingSettlement() {
+    if (!pendingSettlementPayload || !pendingSettlementPayload.pairs || pendingSettlementPayload.pairs.length === 0) {
+        return;
+    }
+
+    const noteInput = document.getElementById('settleNoteInput');
+    const note = noteInput ? noteInput.value.trim() : '';
 
     const confirmBtn = document.getElementById('confirmSettleBtn');
     const originalHtml = confirmBtn ? confirmBtn.innerHTML : '';
     if (confirmBtn) {
         confirmBtn.disabled = true;
-        confirmBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang xử lý...';
+        confirmBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang lưu trữ...';
     }
 
-    fetch(window.buildApiUrl(`/api/expenses/settle?groupId=${encodeURIComponent(groupId)}`), {
-        method: 'POST'
-    })
-        .then(response => {
-            if (response.ok) {
-                closeSettleConfirmModal();
-                showNotice('Thanh toán thành công! Toàn bộ chi tiêu hiện tại đã được lưu trữ.', 'success');
-                loadSettlements();
-            } else {
-                showNotice('Có lỗi xảy ra khi thanh toán & lưu trữ.', 'error');
-            }
-        })
-        .catch(error => {
-            console.error('Error settling expenses:', error);
-            showNotice('Không thể kết nối máy chủ để thực hiện thanh toán.', 'error');
-        })
-        .finally(() => {
-            if (confirmBtn) {
-                confirmBtn.disabled = false;
-                confirmBtn.innerHTML = originalHtml;
-            }
+    try {
+        const res = await fetch(window.buildApiUrl('/api/settlements'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                groupId: pendingSettlementPayload.groupId,
+                note: note || null,
+                items: pendingSettlementPayload.pairs.map(p => ({
+                    fromUserId: p.fromUserId,
+                    toUserId: p.toUserId,
+                    amount: p.amount
+                }))
+            })
         });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            showNotice(data.message || 'Có lỗi xảy ra khi thanh toán & lưu trữ.', 'error');
+            return;
+        }
+
+        closeSettleConfirmModal();
+        showNotice('Thanh toán & lưu trữ thành công! Công nợ đã được cập nhật và lưu vào Lịch Sử.', 'success');
+        if (window.Auth && window.Auth.showToast) {
+            window.Auth.showToast('Đã lưu giao dịch vào bảng Settlement & Lịch Sử.', 'success');
+        }
+        await loadSettlements();
+    } catch (error) {
+        console.error('Error recording settlement:', error);
+        showNotice('Không thể kết nối máy chủ để thực hiện thanh toán.', 'error');
+    } finally {
+        if (confirmBtn) {
+            confirmBtn.disabled = false;
+            confirmBtn.innerHTML = originalHtml;
+        }
+    }
 }
 
 function showNotice(message, type = 'success') {
@@ -497,14 +627,18 @@ function showNotice(message, type = 'success') {
     }
 
     const iconClass = type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check';
+    const historyLink = type === 'success'
+        ? ` <a href="./history.html?tab=settlements" style="color: inherit; font-weight: 700; text-decoration: underline; margin-left: 6px;">Xem Lịch Sử</a>`
+        : '';
+
     noticeEl.className = `settlement-notice ${type === 'error' ? 'is-error' : 'is-success'}`;
-    noticeEl.innerHTML = `<i class="fa-solid ${iconClass}"></i><span>${escapeHtml(message)}</span>`;
+    noticeEl.innerHTML = `<i class="fa-solid ${iconClass}"></i><span>${escapeHtml(message)}${historyLink}</span>`;
     noticeEl.style.display = 'flex';
 
     clearTimeout(noticeEl._hideTimer);
     noticeEl._hideTimer = setTimeout(() => {
         noticeEl.style.display = 'none';
-    }, 5000);
+    }, 6500);
 }
 
 function getInitials(name) {

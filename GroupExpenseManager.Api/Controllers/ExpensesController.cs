@@ -72,11 +72,19 @@ namespace GroupExpenseManager.Api.Controllers
             }
         }
 
+        [Authorize(Roles = "Admin")]
         [HttpPost]
         public async Task<ActionResult<Guid>> Create(CreateExpenseDto dto)
         {
             var id = await _expenseAppService.CreateExpenseAsync(dto);
             return Ok(id);
+        }
+
+        [HttpPut("{id}")]
+        public async Task<ActionResult> Update(Guid id, [FromBody] UpdateExpenseDto dto)
+        {
+            await _expenseAppService.UpdateExpenseAsync(id, dto);
+            return NoContent();
         }
 
         [HttpGet]
@@ -86,10 +94,39 @@ namespace GroupExpenseManager.Api.Controllers
             return Ok(result);
         }
 
+        [HttpGet("history")]
+        public async Task<ActionResult<List<DeletedExpenseHistoryDto>>> GetHistory(
+            [FromQuery] Guid? groupId = null,
+            [FromQuery] string? search = null,
+            [FromQuery] DateTime? fromDate = null,
+            [FromQuery] DateTime? toDate = null)
+        {
+            var result = await _expenseAppService.GetDeletedHistoryAsync(groupId, search, fromDate, toDate);
+            return Ok(result);
+        }
+
         [HttpGet("settlements")]
         public async Task<ActionResult<List<SettlementDto>>> GetSettlements([FromQuery] Guid groupId)
         {
             var result = await _expenseAppService.GetSettlementsAsync(groupId);
+            return Ok(result);
+        }
+
+        [HttpGet("edit-logs")]
+        public async Task<ActionResult<List<ExpenseEditLogDto>>> GetAllEditLogs(
+            [FromQuery] Guid? groupId = null,
+            [FromQuery] string? search = null,
+            [FromQuery] DateTime? fromDate = null,
+            [FromQuery] DateTime? toDate = null)
+        {
+            var result = await _expenseAppService.GetExpenseEditLogsAsync(null, groupId, search, fromDate, toDate);
+            return Ok(result);
+        }
+
+        [HttpGet("{id}/edit-logs")]
+        public async Task<ActionResult<List<ExpenseEditLogDto>>> GetEditLogsForExpense(Guid id)
+        {
+            var result = await _expenseAppService.GetExpenseEditLogsAsync(expenseId: id);
             return Ok(result);
         }
 
@@ -101,6 +138,7 @@ namespace GroupExpenseManager.Api.Controllers
             return Ok();
         }
 
+        [Authorize(Roles = "Admin")]
         [HttpDelete("{id}")]
         public async Task<ActionResult> Delete(Guid id, [FromBody] DeleteExpenseRequest? request = null, [FromQuery] string? reason = null)
         {

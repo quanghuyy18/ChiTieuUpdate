@@ -24,15 +24,33 @@ namespace GroupExpenseManager.Infrastructure.Identity
 
             var activeUsers = existingUsers.Where(u => u.IsDelete == 0).ToList();
 
-            // Fresh empty database fallback: create the 4 default members cleanly
+            string GetAdminPassword() => Environment.GetEnvironmentVariable("SEED_ADMIN_PASSWORD")
+                is { Length: >= 12 } password ? password
+                : throw new InvalidOperationException("Set SEED_ADMIN_PASSWORD to at least 12 characters to create the admin account.");
+
+            // Fresh database: create the admin and default members.
             if (activeUsers.Count == 0)
             {
+                var admin = new User
+                {
+                    Id = Guid.NewGuid(),
+                    Name = "Quản Trị Viên",
+                    Username = "admin",
+                    Role = "Admin",
+                    AccountStatus = "Active",
+                    MustChangePassword = true,
+                    CreatedAt = now,
+                    IsDelete = 0
+                };
+                admin.PasswordHash = passwordHasher.HashPassword(admin, GetAdminPassword());
+                dbContext.Users.Add(admin);
+
                 var defaults = new[]
                 {
-                    new { Name = "Ngô Huy", Username = "ngohuy", Role = "Admin" },
-                    new { Name = "Huy", Username = "huy", Role = "User" },
-                    new { Name = "Phong", Username = "phong", Role = "User" },
-                    new { Name = "Phương", Username = "phuong", Role = "User" }
+                    new { Name = "Ngô Huy", Username = "ngohuy" },
+                    new { Name = "Huy", Username = "huy" },
+                    new { Name = "Phong", Username = "phong" },
+                    new { Name = "Phương", Username = "phuong" }
                 };
 
                 foreach (var item in defaults)
@@ -42,7 +60,7 @@ namespace GroupExpenseManager.Infrastructure.Identity
                         Id = Guid.NewGuid(),
                         Name = item.Name,
                         Username = item.Username,
-                        Role = item.Role,
+                        Role = "User",
                         AccountStatus = "Active",
                         MustChangePassword = true,
                         CreatedAt = now,
@@ -72,7 +90,7 @@ namespace GroupExpenseManager.Infrastructure.Identity
                 }
             }
 
-            // Also reclaim base usernames if an active user previously got a numbered suffix due to deleted records
+            // Reclaim clean base usernames for active users if missing or suffixed unnecessarily
             var activeClaimedUsernames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var activeUser in activeUsers)
             {
@@ -97,8 +115,6 @@ namespace GroupExpenseManager.Infrastructure.Identity
                 }
                 activeClaimedUsernames.Add(activeUser.Username);
             }
-
-            bool hasAnyAdmin = activeUsers.Any(u => string.Equals(u.Role, "Admin", StringComparison.OrdinalIgnoreCase));
 
             foreach (var user in existingUsers)
             {
@@ -134,14 +150,47 @@ namespace GroupExpenseManager.Infrastructure.Identity
                 }
             }
 
-            // Ensure an initial Admin exists without overriding an already-configured Admin
-            if (!hasAnyAdmin && activeUsers.Count > 0)
-            {
-                var designatedAdmin = activeUsers.FirstOrDefault(u =>
-                    string.Equals(u.Username, "ngohuy", StringComparison.OrdinalIgnoreCase))
-                    ?? activeUsers.First();
+            // Create a dedicated admin if the account is missing.
+            var dedicatedAdmin = activeUsers.FirstOrDefault(u =>
+                string.Equals(u.Username, "admin", StringComparison.OrdinalIgnoreCase));
 
-                designatedAdmin.Role = "Admin";
+            if (dedicatedAdmin == null)
+            {
+                // If a soft-deleted record happened to occupy 'admin', rename it first
+                var deletedAdmin = existingUsers.FirstOrDefault(u =>
+                    u.IsDelete != 0 && string.Equals(u.Username, "admin", StringComparison.OrdinalIgnoreCase));
+                if (deletedAdmin != null)
+                {
+                    deletedAdmin.Username = $"del_{deletedAdmin.Id.ToString("N")[..8]}_admin";
+                }
+
+                var newAdmin = new User
+                {
+                    Id = Guid.NewGuid(),
+                    Name = "Quản Trị Viên",
+                    Username = "admin",
+                    Role = "Admin",
+                    AccountStatus = "Active",
+                    MustChangePassword = true,
+                    CreatedAt = now,
+                    IsDelete = 0
+                };
+                newAdmin.PasswordHash = passwordHasher.HashPassword(newAdmin, GetAdminPassword());
+                dbContext.Users.Add(newAdmin);
+
+                var ngoHuy = activeUsers.FirstOrDefault(u =>
+                    string.Equals(u.Username, "ngohuy", StringComparison.OrdinalIgnoreCase));
+                if (ngoHuy != null)
+                {
+                    ngoHuy.Role = "User";
+                    ngoHuy.UpdatedAt = now;
+                }
+
+                changed = true;
+            }
+            else if (!string.Equals(dedicatedAdmin.Role, "Admin", StringComparison.OrdinalIgnoreCase))
+            {
+                dedicatedAdmin.Role = "Admin";
                 changed = true;
             }
 

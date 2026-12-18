@@ -1,7 +1,7 @@
 // Service Worker for ChiTieu Nhom PWA
 // Only caches static application shell; NEVER caches /api/ or /uploads/ financial data.
 
-const CACHE_VERSION = 'chitieu-shell-v8';
+const CACHE_VERSION = 'chitieu-shell-v13';
 const STATIC_SHELL_URLS = [
     './',
     './index.html',
@@ -10,16 +10,18 @@ const STATIC_SHELL_URLS = [
     './settlements.html',
     './groups.html',
     './users.html',
+    './history.html',
     './manifest.webmanifest',
-    './css/style.css?v=20',
+    './css/style.css?v=23',
     './js/config.js?v=3',
-    './js/auth.js?v=1',
+    './js/auth.js?v=2',
     './js/login.js?v=1',
     './js/change-password.js?v=1',
-    './js/app.js?v=16',
-    './js/settlements.js?v=7',
+    './js/app.js?v=18',
+    './js/settlements.js?v=10',
     './js/groups.js?v=9',
     './js/users.js?v=7',
+    './js/history.js?v=3',
     './js/pwa.js?v=2',
     './icons/icon-192.png',
     './icons/icon-512.png',
@@ -83,9 +85,9 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // HTML, CSS, JS: Network-First so UI updates immediately, with cache fallback when offline
+    // HTML, CSS, JS: Network-First bypassing HTTP disk cache so UI updates immediately
     event.respondWith(
-        fetch(request)
+        fetch(request, { cache: 'no-store' })
             .then((response) => {
                 if (response && response.ok) {
                     const copy = response.clone();

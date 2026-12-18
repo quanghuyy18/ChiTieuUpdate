@@ -165,7 +165,7 @@ namespace GroupExpenseManager.Application.Users
         {
             return await _context.Users
                 .AsNoTracking()
-                .Where(x => x.IsDelete == 0)
+                .Where(x => x.IsDelete == 0 && x.Username.ToLower() != "admin")
                 .OrderBy(x => x.Name)
                 .Select(x => new UserDirectoryDto
                 {

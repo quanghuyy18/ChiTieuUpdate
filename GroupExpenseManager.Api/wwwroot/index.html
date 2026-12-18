@@ -17,7 +17,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="./css/style.css?v=20">
+    <link rel="stylesheet" href="./css/style.css?v=23">
 </head>
 
 <body style="opacity: 0; transition: opacity 0.15s ease;">
@@ -39,6 +39,7 @@
                 <a href="./settlements.html" class="nav-tab"><i class="fa-solid fa-scale-balanced"></i> Thành Tiền</a>
                 <a href="./groups.html" class="nav-tab"><i class="fa-solid fa-layer-group"></i> Quỹ Nhóm</a>
                 <a href="./users.html" class="nav-tab"><i class="fa-solid fa-users"></i> Người Dùng</a>
+                <a href="./history.html" class="nav-tab"><i class="fa-solid fa-clock-rotate-left"></i> Lịch Sử</a>
             </nav>
         </div>
     </header>
@@ -156,8 +157,8 @@
         <div class="modal-content expense-modal-content">
             <div class="modal-header">
                 <div class="expense-modal-title-wrap">
-                    <h2>Thêm Chi Tiêu Mới</h2>
-                    <span class="expense-modal-subtitle">Nhập người trả, thêm từng món và chọn người chia tiền</span>
+                    <h2 id="expenseModalTitle">Thêm Chi Tiêu Mới</h2>
+                    <span class="expense-modal-subtitle" id="expenseModalSubtitle">Nhập người trả, thêm từng món và chọn người chia tiền</span>
                 </div>
                 <button type="button" class="modal-close" onclick="closeModal()" aria-label="Đóng">
                     <i class="fa-solid fa-xmark"></i>
@@ -201,6 +202,11 @@
                     <div id="itemsList" class="items-box expense-items-box">
                         <span style="color: var(--text-muted); font-size: 0.88rem;">Chưa có món nào được thêm.</span>
                     </div>
+                </div>
+
+                <div class="form-group" id="editReasonGroup" style="display: none; margin-top: 12px;">
+                    <label for="expenseEditReason">Ghi chú / Lý do chỉnh sửa (để lưu vết chỉnh sửa)</label>
+                    <input type="text" id="expenseEditReason" maxlength="500" placeholder="Ví dụ: Sửa lại giá rau cải từ 18.800 đ thành 15.000 đ...">
                 </div>
 
                 <div id="addItemForm" class="subform-card expense-subform-card">
@@ -329,9 +335,27 @@
         </div>
     </div>
 
+    <!-- Expense Edit History Audit Modal -->
+    <div id="expenseEditLogModal" class="modal" style="display: none;" role="dialog" aria-modal="true" onclick="if (event.target === this) closeEditHistoryPopup()">
+        <div class="modal-content" style="max-width: 640px;">
+            <div class="modal-header">
+                <div>
+                    <h3><i class="fa-solid fa-clock-rotate-left"></i> Vết Chỉnh Sửa Bill</h3>
+                    <div id="editLogPopupSubtitle" class="items-popup-subtitle"></div>
+                </div>
+            </div>
+            <div class="modal-body">
+                <div id="editLogPopupList" class="edit-log-popup-list"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" onclick="closeEditHistoryPopup()">Đóng</button>
+            </div>
+        </div>
+    </div>
+
     <script src="./js/config.js?v=3"></script>
-    <script src="./js/auth.js?v=1"></script>
-    <script src="./js/app.js?v=16"></script>
+    <script src="./js/auth.js?v=2"></script>
+    <script src="./js/app.js?v=18"></script>
     <script src="./js/pwa.js?v=2" defer></script>
 </body>
 

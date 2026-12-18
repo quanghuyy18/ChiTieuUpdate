@@ -16,6 +16,12 @@ namespace GroupExpenseManager.Infrastructure.Persistence.Configurations
 
             builder.Property(x => x.DeleteReason)
                 .HasMaxLength(500);
+
+            builder.Property(x => x.UpdatedByName)
+                .HasMaxLength(150);
+
+            builder.Property(x => x.LastEditNote)
+                .HasMaxLength(1000);
         }
     }
 }
