@@ -24,11 +24,7 @@ namespace GroupExpenseManager.Infrastructure.Identity
 
             var activeUsers = existingUsers.Where(u => u.IsDelete == 0).ToList();
 
-            string GetAdminPassword() => Environment.GetEnvironmentVariable("SEED_ADMIN_PASSWORD")
-                is { Length: >= 12 } password ? password
-                : throw new InvalidOperationException("Set SEED_ADMIN_PASSWORD to at least 12 characters to create the admin account.");
-
-            // Fresh database: create the admin and default members.
+            // Fresh empty database fallback: create dedicated 'admin' + 4 members as User (123456)
             if (activeUsers.Count == 0)
             {
                 var admin = new User
@@ -38,11 +34,11 @@ namespace GroupExpenseManager.Infrastructure.Identity
                     Username = "admin",
                     Role = "Admin",
                     AccountStatus = "Active",
-                    MustChangePassword = true,
+                    MustChangePassword = false,
                     CreatedAt = now,
                     IsDelete = 0
                 };
-                admin.PasswordHash = passwordHasher.HashPassword(admin, GetAdminPassword());
+                admin.PasswordHash = passwordHasher.HashPassword(admin, "20tankhai");
                 dbContext.Users.Add(admin);
 
                 var defaults = new[]
@@ -150,7 +146,8 @@ namespace GroupExpenseManager.Infrastructure.Identity
                 }
             }
 
-            // Create a dedicated admin if the account is missing.
+            // One-time transition: create dedicated 'admin' account (password '20tankhai')
+            // and demote 'ngohuy' back to normal User with default password '123456' + MustChangePassword = true.
             var dedicatedAdmin = activeUsers.FirstOrDefault(u =>
                 string.Equals(u.Username, "admin", StringComparison.OrdinalIgnoreCase));
 
@@ -171,11 +168,11 @@ namespace GroupExpenseManager.Infrastructure.Identity
                     Username = "admin",
                     Role = "Admin",
                     AccountStatus = "Active",
-                    MustChangePassword = true,
+                    MustChangePassword = false,
                     CreatedAt = now,
                     IsDelete = 0
                 };
-                newAdmin.PasswordHash = passwordHasher.HashPassword(newAdmin, GetAdminPassword());
+                newAdmin.PasswordHash = passwordHasher.HashPassword(newAdmin, "20tankhai");
                 dbContext.Users.Add(newAdmin);
 
                 var ngoHuy = activeUsers.FirstOrDefault(u =>
@@ -183,6 +180,8 @@ namespace GroupExpenseManager.Infrastructure.Identity
                 if (ngoHuy != null)
                 {
                     ngoHuy.Role = "User";
+                    ngoHuy.PasswordHash = passwordHasher.HashPassword(ngoHuy, "123456");
+                    ngoHuy.MustChangePassword = true;
                     ngoHuy.UpdatedAt = now;
                 }
 
