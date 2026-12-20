@@ -72,7 +72,6 @@ namespace GroupExpenseManager.Api.Controllers
             }
         }
 
-        [Authorize(Roles = "Admin")]
         [HttpPost]
         public async Task<ActionResult<Guid>> Create(CreateExpenseDto dto)
         {

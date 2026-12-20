@@ -29,11 +29,6 @@ namespace GroupExpenseManager.Application.Expenses
 
         public async Task<Guid> CreateExpenseAsync(CreateExpenseDto dto)
         {
-            if (!_currentUser.IsAdmin)
-            {
-                throw new ForbiddenException("Chỉ Admin mới có quyền thêm khoản chi mới.");
-            }
-
             if (dto.Splits == null || dto.Splits.Count == 0)
             {
                 throw new BadRequestException("Phải có ít nhất một người tham gia để chia tiền.");

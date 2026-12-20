@@ -17,10 +17,6 @@ let clearExistingImageFlag = false;
 document.addEventListener('DOMContentLoaded', async () => {
     try {
         await window.Auth.requireAuth();
-        if (!window.Auth.isAdmin()) {
-            const createBtn = document.querySelector('button[onclick="openModal()"]');
-            if (createBtn) createBtn.style.display = 'none';
-        }
         loadGroups();
         loadUsersForSelect();
         loadUsersForCheckboxes();
